@@ -1,0 +1,175 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Skilling",
+        "description": "Adds Skilling to the sidebar: chores and pocket money for the family. You choose the people, the currency and the chores there."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Skilling is already set up."
+    }
+  },
+  "services": {
+    "add_chore": {
+      "name": "Add chore",
+      "description": "Puts a chore on the list, once or repeating.",
+      "fields": {
+        "title": {
+          "name": "Name",
+          "description": "What needs doing."
+        },
+        "note": {
+          "name": "Note",
+          "description": "How to do it."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "The icon on the list."
+        },
+        "value": {
+          "name": "Value",
+          "description": "What it's worth."
+        },
+        "unit": {
+          "name": "Paid in",
+          "description": "Money or coins."
+        },
+        "assign": {
+          "name": "Who",
+          "description": "Anyone, one person, taking turns, or everyone."
+        },
+        "people": {
+          "name": "People",
+          "description": "Who should do it. For an open chore: who may take it, or empty for anyone."
+        },
+        "repeat": {
+          "name": "Repeat",
+          "description": "How often it comes back."
+        },
+        "days": {
+          "name": "Weekdays",
+          "description": "For weekly chores: 0 is Monday, 6 is Sunday."
+        },
+        "month_day": {
+          "name": "Day of the month",
+          "description": "For monthly chores."
+        },
+        "every": {
+          "name": "Every … days",
+          "description": "For chores that repeat after a number of days."
+        },
+        "due": {
+          "name": "Due",
+          "description": "For a one-time chore: the day it should be done."
+        },
+        "approve": {
+          "name": "Needs approval",
+          "description": "Whether a parent approves it before the value is paid."
+        },
+        "time_from": {
+          "name": "From",
+          "description": "Start of the time slot it should be done in, like 17:00."
+        },
+        "time_to": {
+          "name": "Before",
+          "description": "End of the time slot, like 19:00."
+        }
+      }
+    },
+    "complete_chore": {
+      "name": "Complete chore",
+      "description": "Marks a chore as done and pays its value.",
+      "fields": {
+        "title": {
+          "name": "Chore",
+          "description": "The name of the chore, as it appears on the list."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose chore it is. For an open chore: who did it and gets the value."
+        }
+      }
+    },
+    "approve_chore": {
+      "name": "Approve chore",
+      "description": "Approves a finished chore and pays its value.",
+      "fields": {
+        "title": {
+          "name": "Chore",
+          "description": "The name of the chore, as it appears on the list."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Whose chore it is. For an open chore: who did it and gets the value."
+        }
+      }
+    },
+    "give_bonus": {
+      "name": "Give bonus",
+      "description": "Adds money or coins to someone's bank. A negative amount takes it out.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Who gets it."
+        },
+        "amount": {
+          "name": "Amount",
+          "description": "How much."
+        },
+        "unit": {
+          "name": "Paid in",
+          "description": "Money or coins."
+        },
+        "text": {
+          "name": "Reason",
+          "description": "Shown in the bank history."
+        }
+      }
+    }
+  },
+  "selector": {
+    "unit": {
+      "options": {
+        "money": "Money",
+        "coins": "Coins"
+      }
+    },
+    "assign": {
+      "options": {
+        "open": "Anyone who wants it",
+        "person": "One person",
+        "rotate": "Take turns",
+        "each": "Everyone does it"
+      }
+    },
+    "repeat": {
+      "options": {
+        "once": "Once",
+        "daily": "Every day",
+        "weekly": "On certain days",
+        "monthly": "Every month",
+        "interval": "Every few days"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "money": {
+        "name": "{person} money"
+      },
+      "coins": {
+        "name": "{person} coins"
+      },
+      "left": {
+        "name": "{person} chores left"
+      },
+      "open": {
+        "name": "Chores up for grabs"
+      },
+      "waiting": {
+        "name": "Chores waiting for approval"
+      }
+    }
+  }
+}

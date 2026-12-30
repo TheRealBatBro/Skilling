@@ -1,0 +1,12 @@
+# Changelog
+
+## 1.0.0
+
+First version.
+
+- The Skilling page with today, bank, family and manage, and links to each
+- Chores for anyone, one person, in turns or one each; once or repeating; with an optional time slot
+- Money and coins, a savings jar for each person, goals, a reward shop and monthly pocket money
+- Approval, undo, streaks, levels, reminders and notifications
+- Five looks, five dashboard cards, sensors and actions
+- English and Danish, and a page to add your own language

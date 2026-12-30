@@ -1,0 +1,14 @@
+{
+  "domain": "skilling",
+  "name": "Skilling",
+  "codeowners": ["@TheRealBatBro"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "person", "websocket_api"],
+  "documentation": "https://github.com/TheRealBatBro/HA-Skilling",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/TheRealBatBro/HA-Skilling/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

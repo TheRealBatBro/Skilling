@@ -1,0 +1,175 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Skilling",
+        "description": "Tilføjer Skilling til sidebjælken: pligter og lommepenge for familien. Du vælger personer, valuta og pligter der."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Skilling er allerede sat op."
+    }
+  },
+  "services": {
+    "add_chore": {
+      "name": "Tilføj pligt",
+      "description": "Sætter en pligt på listen, én gang eller gentaget.",
+      "fields": {
+        "title": {
+          "name": "Navn",
+          "description": "Hvad der skal gøres."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Hvordan det gøres."
+        },
+        "icon": {
+          "name": "Ikon",
+          "description": "Ikonet på listen."
+        },
+        "value": {
+          "name": "Værdi",
+          "description": "Hvad den er værd."
+        },
+        "unit": {
+          "name": "Betales i",
+          "description": "Penge eller mønter."
+        },
+        "assign": {
+          "name": "Hvem",
+          "description": "Alle, én person, på skift eller hver især."
+        },
+        "people": {
+          "name": "Personer",
+          "description": "Hvem der skal gøre det. For en åben pligt: hvem der må tage den, eller tom for alle."
+        },
+        "repeat": {
+          "name": "Gentag",
+          "description": "Hvor tit den kommer igen."
+        },
+        "days": {
+          "name": "Ugedage",
+          "description": "For ugentlige pligter: 0 er mandag, 6 er søndag."
+        },
+        "month_day": {
+          "name": "Dag i måneden",
+          "description": "For månedlige pligter."
+        },
+        "every": {
+          "name": "Hver … dag",
+          "description": "For pligter, der gentages efter et antal dage."
+        },
+        "due": {
+          "name": "Senest",
+          "description": "For en engangspligt: dagen, den skal være gjort."
+        },
+        "time_from": {
+          "name": "Fra",
+          "description": "Starten på det tidsrum, den skal gøres i, fx 17:00."
+        },
+        "time_to": {
+          "name": "Inden",
+          "description": "Slutningen på tidsrummet, fx 19:00."
+        },
+        "approve": {
+          "name": "Skal godkendes",
+          "description": "Om en forælder godkender den, før værdien udbetales."
+        }
+      }
+    },
+    "complete_chore": {
+      "name": "Klar pligt",
+      "description": "Markerer en pligt som klaret og udbetaler værdien.",
+      "fields": {
+        "title": {
+          "name": "Pligt",
+          "description": "Pligtens navn, som det står på listen."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Hvis pligt det er. For en åben pligt: hvem der gjorde det og får værdien."
+        }
+      }
+    },
+    "approve_chore": {
+      "name": "Godkend pligt",
+      "description": "Godkender en klaret pligt og udbetaler værdien.",
+      "fields": {
+        "title": {
+          "name": "Pligt",
+          "description": "Pligtens navn, som det står på listen."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Hvis pligt det er. For en åben pligt: hvem der gjorde det og får værdien."
+        }
+      }
+    },
+    "give_bonus": {
+      "name": "Giv bonus",
+      "description": "Sætter penge eller mønter ind i en persons bank. Et negativt beløb tager dem ud.",
+      "fields": {
+        "person": {
+          "name": "Person",
+          "description": "Hvem der får det."
+        },
+        "amount": {
+          "name": "Beløb",
+          "description": "Hvor meget."
+        },
+        "unit": {
+          "name": "Betales i",
+          "description": "Penge eller mønter."
+        },
+        "text": {
+          "name": "Begrundelse",
+          "description": "Vises i bankens historik."
+        }
+      }
+    }
+  },
+  "selector": {
+    "unit": {
+      "options": {
+        "money": "Penge",
+        "coins": "Mønter"
+      }
+    },
+    "assign": {
+      "options": {
+        "open": "Alle, der vil",
+        "person": "Én person",
+        "rotate": "På skift",
+        "each": "Hver især"
+      }
+    },
+    "repeat": {
+      "options": {
+        "once": "Én gang",
+        "daily": "Hver dag",
+        "weekly": "Bestemte dage",
+        "monthly": "Hver måned",
+        "interval": "Med få dages mellemrum"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "money": {
+        "name": "{person} penge"
+      },
+      "coins": {
+        "name": "{person} mønter"
+      },
+      "left": {
+        "name": "{person} pligter tilbage"
+      },
+      "open": {
+        "name": "Ledige pligter"
+      },
+      "waiting": {
+        "name": "Pligter, der venter på godkendelse"
+      }
+    }
+  }
+}

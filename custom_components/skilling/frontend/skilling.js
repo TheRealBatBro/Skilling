@@ -1,0 +1,1158 @@
+/* Skilling: the page and its dashboard cards. No build step, no outside requests. */
+const HERE = new URL('.', import.meta.url).href;
+
+// ── fonts ────────────────────────────────────────────────────────────────
+const fonts = () => {
+  if (window.__skillingFonts) return;
+  window.__skillingFonts = true;
+  [['Skilling Round', 'fredoka', '300 700'], ['Skilling Sans', 'google-sans-flex', '1 1000']].forEach(([name, file, weight]) => {
+    const face = new FontFace(name, `url(${HERE}${file}.woff2) format("woff2")`, { weight, display: 'swap' });
+    document.fonts.add(face);
+    face.load().catch(() => {});
+  });
+};
+
+// ── language: English is the key, other languages are a file next to this one ─
+const LANGS = ['da'];
+let LANG = 'en', WORDS = {};
+const t = (text, v) => { const s = WORDS[text] ?? text; return v ? s.replace(/{(\w+)}/g, (_, k) => v[k] ?? '') : s; };
+const tn = (n, one, many, v) => t(n === 1 ? one : many, { n, ...v });
+const built = {};
+const builtIn = (lang) => (LANGS.includes(lang) ? (built[lang] ||= fetch(`${HERE}${lang}.json${new URL(import.meta.url).search}`).then((r) => r.json()).catch(() => { delete built[lang]; return {}; })) : {});
+// the built-in words, with the family's own on top
+const speak = async (language, connection) => {
+  const lang = (language || 'en').toLowerCase().split('-')[0];
+  const [words, own] = await Promise.all([builtIn(lang), connection?.sendMessagePromise({ type: 'skilling/words', language: lang }).then((r) => r.words).catch(() => ({}))]);
+  LANG = language || 'en';
+  WORDS = { ...words, ...own };
+};
+const h = (text, v) => esc(t(text, v));
+// the clipboard needs https; at home many use plain http
+const copy = async (text) => {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* the old way */ }
+  const el = Object.assign(document.createElement('textarea'), { value: text, style: 'position:fixed;opacity:0' });
+  document.body.append(el); el.select();
+  const ok = document.execCommand('copy'); el.remove();
+  return ok;
+};
+const listed = (names) => new Intl.ListFormat(LANG).format(names);
+const of = (name) => (LANG.startsWith('da') ? name + (/[sxz]$/i.test(name) ? '’' : 's') : name + '’s');
+
+// ── live data, shared by every card on the page ──────────────────────────
+const stores = new WeakMap();
+class Store {
+  constructor(hass) { this.hass = hass; this.data = null; this.error = ''; this.fans = new Set(); this._connect(); }
+  static of(hass) { if (!stores.has(hass.connection)) stores.set(hass.connection, new Store(hass)); return stores.get(hass.connection); }
+  async _connect() {
+    try {
+      await this.hass.connection.subscribeMessage(async (d) => {
+        // someone changed a translation: fetch the words before showing the page again
+        const rev = this.rev; this.rev = d.words_rev;
+        if (rev !== undefined && rev !== d.words_rev) await speak(this.hass.language, this.hass.connection);
+        this.data = d; this.error = ''; this.tell();
+      }, { type: 'skilling/subscribe', language: this.hass.language || '' });
+    } catch (e) {
+      this.error = e?.message || 'Skilling isn’t running';
+      this.tell();
+      setTimeout(() => this._connect(), 5000);
+    }
+  }
+  tell() { this.fans.forEach((f) => f()); }
+  do(action, data = {}) { return this.hass.connection.sendMessagePromise({ type: 'skilling/do', action, data, language: LANG }).then((r) => r.result); }
+}
+
+// ── small helpers ────────────────────────────────────────────────────────
+const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const icon = (n, cls = '') => `<ha-icon class="${cls}" icon="${esc(n || 'mdi:broom')}"></ha-icon>`;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const go = (path) => { history.pushState(null, '', path); window.dispatchEvent(new CustomEvent('location-changed')); };
+const short = (person) => person.replace('person.', '');
+const DAY = 864e5;
+const asDate = (iso) => new Date(iso.length === 10 ? iso + 'T12:00:00' : iso);
+// t() marks for translation; the words are looked up when they're shown
+const THEMES = { tots: 'Small kids', kids: 'Bigger kids', teen: 'Teen', adult: 'Adult', clean: 'Clean' };
+const ROLES = { parent: 'Parent', member: 'Child', tablet: 'Shared screen' };
+const REPEATS = { once: 'Once', daily: 'Every day', weekly: 'On certain days', monthly: 'Every month', interval: 'Every few days' };
+const ASSIGNS = { open: 'Anyone', person: 'One person', rotate: 'Take turns', each: 'Everyone' };
+const SLOTS = [['Any time', '', '', 'mdi:infinity'], ['Morning', '06:00', '10:00', 'mdi:weather-sunset-up'], ['Afternoon', '12:00', '17:00', 'mdi:weather-sunny'], ['Evening', '17:00', '21:00', 'mdi:weather-night']];
+const weekday = (i, style) => new Date(2024, 0, 1 + i).toLocaleDateString(LANG, { weekday: style });
+const IDEAS = [['Empty the dishwasher', 'dishwasher'], ['Take out the trash', 'trash-can'], ['Vacuum', 'vacuum'], ['Do the laundry', 'washing-machine'], ['Make your bed', 'bed'],
+  ['Tidy your room', 'toy-brick'], ['Set the table', 'silverware-fork-knife'], ['Brush your teeth', 'toothbrush'], ['Do your homework', 'book-open-variant'], ['Feed the pet', 'paw'],
+  ['Walk the dog', 'dog-side'], ['Water the plants', 'watering-can'], ['Cook dinner', 'pot-steam'], ['Clean the bathroom', 'shower-head'], ['Go shopping', 'cart'],
+  ['Mow the lawn', 'mower'], ['Wash the car', 'car-wash'], ['Wipe the table', 'spray-bottle'], ['Pack your bag', 'bag-personal'], ['Something else', 'star-face']];
+const GIFTS = ['gift', 'movie-open', 'ice-cream', 'gamepad-variant', 'pizza', 'cellphone', 'swim', 'bed-clock', 'ferris-wheel', 'popcorn', 'candy', 'account-group'];
+
+// Material 3 shapes, drawn instead of downloaded
+const cookie = (bumps, depth) => {
+  const pts = [];
+  for (let i = 0; i < 120; i++) {
+    const a = (i / 120) * Math.PI * 2, r = 50 - depth + depth * Math.cos(a * bumps);
+    pts.push(`${(50 + r * Math.sin(a)).toFixed(1)},${(50 - r * Math.cos(a)).toFixed(1)}`);
+  }
+  return `<svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><polygon points="${pts.join(' ')}"/></svg>`;
+};
+const COOKIE = cookie(9, 3.6), CLOVER = cookie(4, 8);
+const wave = (part) => {
+  const p = Math.max(0, Math.min(1, part || 0)) * 100;
+  return `<div class="wave" role="progressbar" aria-valuenow="${Math.round(p)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p.toFixed(1)}%"></i><s></s></div>`;
+};
+
+// change the page in place, so things can move instead of blink
+function morph(from, to) {
+  const keyed = new Map([...from.children].filter((n) => n.dataset?.key).map((n) => [n.dataset.key, n]));
+  let at = from.firstChild;
+  [...to.childNodes].forEach((n) => {
+    let o = n.dataset?.key ? keyed.get(n.dataset.key) : at;
+    if (o && !n.dataset?.key && (o.nodeName !== n.nodeName || o.dataset?.key)) o = null;
+    if (!o || o.nodeName !== n.nodeName) { from.insertBefore(n, at); return; }
+    if (o !== at) from.insertBefore(o, at); else at = at.nextSibling;
+    if (o.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; }
+    if (o.nodeType !== 1) return;
+    [...o.attributes].forEach((a) => { if (!n.hasAttribute(a.name) && a.name !== 'open') o.removeAttribute(a.name); });
+    [...n.attributes].forEach((a) => { if (o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value); });
+    if (o.nodeName === 'HA-ICON') return;
+    morph(o, n);
+    if ('value' in o && /INPUT|TEXTAREA|SELECT/.test(o.nodeName) && o.getRootNode().activeElement !== o) {
+      const v = o.nodeName === 'SELECT' ? n.value : n.getAttribute('value') ?? n.textContent;
+      if (o.value !== v) o.value = v;
+    }
+  });
+  while (at) { const next = at.nextSibling; at.remove(); at = next; }
+}
+
+// ── the looks ────────────────────────────────────────────────────────────
+const look = (sel, v) => `${sel}{--bg:${v[0]};--surf:${v[1]};--surf2:${v[2]};--ink:${v[3]};--mute:${v[4]};--pri:${v[5]};--on-pri:${v[6]};--pc:${v[7]};--on-pc:${v[8]};--acc:${v[9]};--on-acc:${v[10]};--good:${v[11]}}`;
+const CSS = `
+${look('.tots', ['#CDEBFF', '#FFFFFF', '#E3F3FF', '#16324F', '#44637F', '#1468B4', '#FFFFFF', '#FFD84D', '#3A2B00', '#D42A60', '#FFFFFF', '#1F7A44'])}
+${look('.tots.dark', ['#0E2438', '#18364F', '#214562', '#EAF6FF', '#A9C7DE', '#7CC8FF', '#06263F', '#FFD84D', '#3A2B00', '#FF8FAE', '#3D0015', '#7FDCA0'])}
+${look('.kids', ['#D9F2EF', '#FFFFFF', '#E9F8F6', '#06343A', '#426A6F', '#0B6873', '#FFFFFF', '#FFB27A', '#3B1600', '#BC4400', '#FFFFFF', '#466F00'])}
+${look('.kids.dark', ['#07242A', '#0F363D', '#18464E', '#E0F7F4', '#9FC6C5', '#5FD9D3', '#00302F', '#FF9A52', '#3B1600', '#FFB27A', '#3B1600', '#BFE25A'])}
+${look('.teen', ['#E9E6FF', '#FFFFFF', '#F2F0FF', '#1C1547', '#5A5585', '#4A35D1', '#FFFFFF', '#FF7486', '#32000A', '#086F84', '#FFFFFF', '#0C7443'])}
+${look('.teen.dark', ['#17123A', '#231C52', '#2F2768', '#F1EEFF', '#B3ACDD', '#A9E9FF', '#00303D', '#FF7486', '#32000A', '#C5BBFF', '#1C1547', '#8CF0B8'])}
+${look('.adult', ['#F1F5EC', '#E4EADE', '#D9E0D3', '#191D17', '#4E574A', '#3B6939', '#FFFFFF', '#BCF0B4', '#002204', '#38656A', '#FFFFFF', '#3B6939'])}
+${look('.adult.dark', ['#11140F', '#1D211B', '#292E26', '#E1E4DA', '#BAC3B4', '#A1D39A', '#0A390F', '#235024', '#BCF0B4', '#A0CFD4', '#00363B', '#A1D39A'])}
+${look('.clean', ['#FFFFFF', '#F4F4F4', '#E8E8E8', '#000000', '#5C5C5C', '#000000', '#FFFFFF', '#E2E2E2', '#000000', '#000000', '#FFFFFF', '#000000'])}
+${look('.clean.dark', ['#000000', '#171717', '#262626', '#FFFFFF', '#A6A6A6', '#FFFFFF', '#000000', '#303030', '#FFFFFF', '#FFFFFF', '#000000', '#FFFFFF'])}
+:host{display:block}
+:host([hidden]){display:none}
+*,*:before,*:after{box-sizing:border-box}
+*{-webkit-tap-highlight-color:transparent}
+.app{--coin:#FFC42E;--coin2:#D98E00;--gem:#69C6F2;--gem2:#1F86BD;--bad:#C4283A;--spring:cubic-bezier(.34,1.5,.5,1);--glide:cubic-bezier(.2,0,0,1);
+  --font:"Skilling Sans",Roboto,system-ui,sans-serif;--r:24px;--rs:16px;--row:64px;color:var(--ink);font:400 16px/1.4 var(--font);background:var(--bg);container-type:inline-size;position:relative}
+.app.dark{--bad:#FF9AA5}
+.app.tots{--font:"Skilling Round","Skilling Sans",system-ui,sans-serif;--r:36px;--rs:28px;font-size:18px;font-weight:500}
+.app.kids{--font:"Skilling Round","Skilling Sans",system-ui,sans-serif;--r:30px;--rs:22px;--row:76px;font-size:17px}
+.app.teen{--r:26px;--rs:14px;--row:68px}
+.app.clean{--r:4px;--rs:4px;--row:58px;--coin:var(--ink);--gem:var(--ink)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(30px,8cqi,52px);line-height:1.04;letter-spacing:-.025em;font-weight:600;text-wrap:balance}
+.teen h1{font-size:clamp(38px,11cqi,76px);font-weight:850;letter-spacing:-.045em;line-height:.94}
+.tots h1{font-size:clamp(34px,9.5cqi,60px);font-weight:700;letter-spacing:-.01em}
+.adult h1{font-size:clamp(28px,6.4cqi,40px);font-weight:450}
+.clean h1{font-size:clamp(28px,7cqi,44px);font-weight:300}
+h2{font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.25}
+.tots h2{font-size:24px}.adult h2,.clean h2{font-size:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;position:relative;text-align:left}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+ha-icon{display:inline-flex;flex:none;--mdc-icon-size:24px;width:var(--mdc-icon-size);height:var(--mdc-icon-size)}
+.mute{color:var(--mute)}.small{font-size:.85em}.grow{flex:1;min-width:0}.right{text-align:right}
+.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.16;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+.clip{overflow:hidden}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:24px;background:var(--surf2);font-weight:600;overflow:hidden;transition:border-radius .35s var(--spring),transform .25s var(--spring)}
+.btn:active{border-radius:14px;transform:scale(.97)}
+.btn.fill{background:var(--pri);color:var(--on-pri)}
+.btn.tone{background:var(--pc);color:var(--on-pc)}
+.btn.bare{background:none;color:var(--pri);padding:0 12px}
+.btn.danger{background:none;color:var(--bad);padding:0 12px}
+.clean .btn{border-radius:4px}.clean .btn:active{border-radius:4px}
+.ib{width:48px;height:48px;flex:none;border-radius:24px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;transition:border-radius .35s var(--spring),background .2s}
+.ib:active{border-radius:14px}
+.ib.on{background:var(--pc);color:var(--on-pc)}
+
+/* people */
+.av{position:relative;display:inline-grid;place-items:center;width:var(--s,44px);height:var(--s,44px);flex:none;border-radius:50%}
+.av>*{grid-area:1/1}
+.av img,.av b{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--pc);color:var(--on-pc);font-size:calc(var(--s,44px)*.42);font-weight:700}
+.av.ring img,.av.ring b{width:78%;height:78%}
+.av svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.av circle{fill:none;stroke-width:9;stroke:var(--surf2)}
+.av circle+circle{stroke:var(--good);stroke-linecap:round;transition:stroke-dasharray .9s var(--glide)}
+.who{display:flex;gap:8px;overflow-x:auto;padding:4px 0;scrollbar-width:none}
+.who::-webkit-scrollbar{display:none}
+.who button{display:flex;align-items:center;gap:8px;padding:4px 16px 4px 4px;border-radius:28px;background:var(--surf);font-weight:600;white-space:nowrap;flex:none;overflow:hidden;transition:border-radius .35s var(--spring),background .25s}
+.who button[aria-pressed=true]{background:var(--pri);color:var(--on-pri);border-radius:16px}
+.who button .ib{width:44px;height:44px}
+.clean .who button{border-radius:28px}
+
+/* the jar */
+.jar{display:block;width:100%;height:auto;overflow:visible}
+.jar .glass{fill:color-mix(in srgb,var(--surf) 55%,transparent);stroke:color-mix(in srgb,var(--ink) 34%,transparent);stroke-width:4}
+.jar .lid{fill:var(--pri)}
+.jar .shine{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;opacity:.55}
+.jar .c{animation:drop .75s cubic-bezier(.35,0,.7,1) both;animation-delay:var(--d)}
+.jar .c .f{fill:var(--coin);stroke:var(--coin2);stroke-width:2}
+.jar .c .n{fill:none;stroke:var(--coin2);stroke-width:1.6;opacity:.65}
+.jar .c.gem .f{fill:var(--gem);stroke:var(--gem2)}
+.jar .c.gem .n{stroke:var(--gem2)}
+@keyframes drop{0%{transform:translateY(-230px);opacity:0}12%{opacity:1}62%{transform:none;animation-timing-function:cubic-bezier(.2,.8,.5,1)}78%{transform:translateY(-13px);animation-timing-function:cubic-bezier(.5,0,.8,.4)}100%{transform:none}}
+.jarbtn{display:block;width:100%;transition:transform .5s var(--spring);transform-origin:50% 100%}
+.jarbtn:active{transform:rotate(-4deg) scale(.98)}
+.jarbtn.gulp{animation:gulp .6s var(--spring)}
+@keyframes gulp{35%{transform:scale(1.06,.95)}65%{transform:scale(.97,1.04)}}
+.fly{position:fixed;z-index:99;width:34px;height:34px;pointer-events:none;left:0;top:0}
+.fly circle,.fly path{fill:var(--coin,#FFC42E);stroke:var(--coin2,#D98E00);stroke-width:2}
+.fly.gem circle,.fly.gem path{fill:var(--gem,#69C6F2);stroke:var(--gem2,#1F86BD)}
+
+/* amounts */
+.amt{display:inline-flex;align-items:center;gap:.28em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.amt i{width:.86em;height:.86em;border-radius:50%;background:var(--gem);box-shadow:inset 0 0 0 .13em var(--gem2);flex:none}
+.amt.money i{background:var(--coin);box-shadow:inset 0 0 0 .13em var(--coin2)}
+.clean .amt i{box-shadow:none;width:.5em;height:.5em}.clean .amt.money i{display:none}
+.big{font-size:clamp(30px,9cqi,46px);font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.adult .big,.clean .big{font-weight:450}
+.price{display:inline-flex;align-items:center;padding:4px 12px;border-radius:14px;background:var(--pc);color:var(--on-pc);font-weight:700;font-size:.92em}
+.adult .price,.clean .price{padding:0;background:none;color:inherit;font-weight:600}
+
+/* chores */
+.list{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.task{display:flex;align-items:center;gap:14px;min-height:var(--row);padding:10px 12px;background:var(--surf);border-radius:var(--rs);position:relative;transition:opacity .3s,transform .4s var(--glide)}
+.list>.task:first-child{border-top-left-radius:var(--r);border-top-right-radius:var(--r)}
+.list>.task:last-child{border-bottom-left-radius:var(--r);border-bottom-right-radius:var(--r)}
+.task.gone{opacity:0;transform:scale(.92)}
+.task .t{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.task .m{display:flex;flex-wrap:wrap;align-items:center;gap:2px 12px;color:var(--mute);font-size:.86em;margin-top:2px}
+.task .late{color:var(--bad);font-weight:600}
+.pic{position:relative;display:grid;place-items:center;width:46px;height:46px;flex:none;color:var(--on-pc)}
+.pic>*{grid-area:1/1}
+.pic .shape{width:100%;height:100%;fill:var(--pc)}
+.adult .pic,.clean .pic{width:32px;color:var(--mute)}.adult .pic .shape,.clean .pic .shape{display:none}
+.tick{display:grid;place-items:center;width:52px;height:52px;flex:none;color:var(--pri);border-radius:50%}
+.tick>*{grid-area:1/1}
+.shape{overflow:visible}
+.tick .shape{width:42px;height:42px;fill:none;stroke:var(--pri);stroke-width:5;transition:transform .6s var(--spring),fill .2s}
+.tick ha-icon{opacity:0;transform:scale(.3);transition:transform .35s var(--spring),opacity .15s;--mdc-icon-size:26px}
+.tick:hover .shape{fill:color-mix(in srgb,var(--pri) 14%,transparent)}
+@keyframes breathe{50%{transform:scale(1.1) rotate(20deg)}}
+.task.due .tick .shape{animation:breathe 2.4s ease-in-out infinite}
+.task.due .pic ha-icon{animation:nudge 3.2s ease-in-out infinite}
+@keyframes nudge{0%,72%,100%{transform:none}78%{transform:rotate(-13deg) scale(1.1)}84%{transform:rotate(11deg) scale(1.1)}90%{transform:rotate(-6deg)}}
+.time{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.time ha-icon{--mdc-icon-size:1.15em}
+.time.late{white-space:normal}
+.due .time{color:var(--pri);font-weight:600}
+.left{position:absolute;left:0;right:0;bottom:0;height:4px;overflow:hidden;border-radius:inherit}
+.task{overflow:clip}
+.left i{display:block;height:100%;background:var(--pri);border-radius:0 2px 2px 0;transition:width 1s linear}
+.left.hurry i{background:var(--bad)}
+.soon{opacity:.72}
+.tick:active .shape,.tick.done .shape{fill:var(--pri);transform:rotate(80deg)}
+.tick:active ha-icon,.tick.done ha-icon{opacity:1;transform:none;color:var(--on-pri)}
+.task.was .t{color:var(--mute);text-decoration:line-through;text-decoration-thickness:2px}
+.task.was .pic{opacity:.6}
+
+/* small kids: picture tiles instead of rows */
+.tots .list.do{grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:12px}
+.tots .list.do .task{flex-direction:column;justify-content:space-between;text-align:center;gap:6px;padding:18px 12px 14px;border-radius:var(--r);min-height:216px}
+.tots .list.do .grow{flex:none;width:100%}
+.tots .list.do .m{justify-content:center}.tots .list.do .m .day{display:none}
+.tots .list.do .pic ha-icon{animation:bob 3s ease-in-out infinite;animation-delay:calc(var(--n,0)*-.7s)}
+@keyframes bob{0%,100%{transform:translateY(2px) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+.tots .list.do .pic{width:92px;height:92px}.tots .list.do .pic ha-icon{--mdc-icon-size:52px}
+.tots .list.do .tick{width:100%;height:56px;border-radius:28px;background:var(--pri);color:var(--on-pri);transition:border-radius .35s var(--spring)}
+.tots .list.do .tick:active{border-radius:16px}
+.tots .list.do .tick .shape{display:none}.tots .list.do .tick ha-icon{opacity:1;transform:none;color:inherit;--mdc-icon-size:34px}
+.tots .list.do .price{font-size:1em}
+
+/* a living background for each look: sky for small kids, bubbles, slow light */
+.sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;border-radius:inherit}
+.sky~*{position:relative;z-index:1}
+.sky i{position:absolute;display:block}
+.tots .sun{right:7%;top:-46px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#FFE27A 0 44%,rgba(255,226,122,.45) 45% 58%,rgba(255,226,122,.2) 59% 70%,transparent 71%);animation:glow 5s ease-in-out infinite}
+.tots.dark .sun,.tots .sky.night .sun{width:92px;height:92px;top:26px;border-radius:50%;background:none;box-shadow:inset -20px -8px 0 0 #FFF3C2;transform:rotate(-20deg);animation:none}
+@keyframes glow{50%{transform:scale(1.1)}}
+.cloud{width:170px;height:46px;border-radius:40px;background:#fff;opacity:.75;left:-190px;animation:sail 70s linear infinite}
+.cloud:before{content:"";position:absolute;left:30px;top:-28px;width:72px;height:72px;border-radius:50%;background:inherit;box-shadow:48px 10px 0 -8px #fff}
+.cloud+.cloud{animation-duration:96s;animation-delay:-50s;scale:.7;opacity:.55}.cloud+.cloud+.cloud{animation-duration:120s;animation-delay:-84s;scale:.5}
+.dark .cloud{opacity:.07!important}
+@keyframes sail{to{transform:translateX(calc(100cqi + 400px))}}
+.star{width:5px;height:5px;border-radius:50%;background:#FFF3C2;animation:twinkle 3s ease-in-out infinite}
+@keyframes twinkle{50%{opacity:.15;transform:scale(.6)}}
+.bubble{bottom:-90px;border-radius:50%;border:3px solid color-mix(in srgb,var(--pri) 26%,transparent);background:color-mix(in srgb,var(--surf) 34%,transparent);animation:rise linear infinite}
+@keyframes rise{0%{transform:translate(0,0)}25%{transform:translate(14px,-30vh)}50%{transform:translate(-10px,-60vh)}75%{transform:translate(12px,-90vh)}100%{transform:translate(0,-125vh)}}
+.blob{width:70cqi;height:70cqi;min-width:380px;min-height:380px;border-radius:50%;opacity:.55;background:radial-gradient(circle,color-mix(in srgb,var(--pc) 42%,transparent),transparent 66%);animation:roam 26s ease-in-out infinite alternate}
+.blob+.blob{background:radial-gradient(circle,color-mix(in srgb,var(--pri) 36%,transparent),transparent 66%);animation-duration:34s;animation-direction:alternate-reverse}
+@keyframes roam{0%{transform:translate(-30%,-30%)}50%{transform:translate(45%,10%) scale(1.15)}100%{transform:translate(5%,55%) scale(.9)}}
+.flame{transform-origin:50% 90%;animation:flame 1.5s ease-in-out infinite;color:var(--acc)}
+@keyframes flame{0%,100%{transform:none}30%{transform:scale(1.08,.94) rotate(-3deg)}60%{transform:scale(.95,1.1) rotate(3deg)}}
+
+/* a new level, or a goal reached */
+.cheer{position:fixed;inset:0;z-index:30;display:grid;place-items:center;align-content:center;gap:20px;text-align:center;background:color-mix(in srgb,var(--bg) 88%,transparent);animation:fade .3s;font-family:var(--font)}
+.cheer.bye{opacity:0;transition:opacity .35s}
+.cheer .medal{position:relative;width:min(56vw,260px);aspect-ratio:1;display:grid;place-items:center;animation:medal 1s var(--spring)}
+.cheer .medal>*{grid-area:1/1}.cheer .medal .shape{width:100%;height:100%;fill:var(--pc);animation:turn 14s linear infinite}
+.cheer .medal b{font-size:min(24vw,110px);font-weight:800;line-height:1;color:var(--on-pc);position:relative}.cheer .medal ha-icon{--mdc-icon-size:min(24vw,110px);color:var(--on-pc);position:relative}
+.cheer h1{animation:pop .6s .25s var(--spring) both}
+@keyframes medal{0%{transform:scale(0) rotate(-200deg)}}
+@keyframes turn{to{transform:rotate(360deg)}}
+
+/* sections */
+.sec{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.sec>header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 4px}
+.sec{gap:4px}
+.box{background:var(--surf);border-radius:var(--r);padding:20px}
+.clean .box{padding:16px}
+.empty{display:flex;align-items:center;gap:14px;padding:20px;border-radius:var(--r);background:var(--surf);color:var(--mute)}
+.wave{display:flex;align-items:center;gap:6px;width:100%;height:14px;flex:none}
+.wave i{height:14px;flex:none;max-width:100%;background:var(--pri);transition:width 1s var(--glide);--w:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='14'%3E%3Cpath d='M-8 7Q0 -2 8 7T24 7T40 7' fill='none' stroke='%23000' stroke-width='4.6'/%3E%3C/svg%3E");-webkit-mask:var(--w) 0 50%/32px 14px repeat-x;mask:var(--w) 0 50%/32px 14px repeat-x}
+.wave s{flex:1;height:5px;border-radius:3px;background:color-mix(in srgb,var(--pri) 24%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:14px;background:var(--surf2);font-weight:550;overflow:hidden;transition:border-radius .35s var(--spring),background .2s}
+.chip[aria-pressed=true]{background:var(--pri);color:var(--on-pri);border-radius:22px}
+.chip .av{margin-left:-10px;--s:32px}
+.chip.sq{width:48px;height:48px;padding:0;justify-content:center}
+.stats{display:flex;flex-wrap:wrap;gap:8px 10px}
+.stat{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px 0 12px;border-radius:20px;background:var(--surf);font-weight:600}
+.stat ha-icon{color:var(--acc)}
+.adult .stat,.clean .stat{background:none;padding:0 12px 0 0}
+
+/* bottom sheet */
+dialog{border:0;padding:0;margin:auto auto 0;width:min(640px,100%);max-width:none;max-height:92dvh;background:var(--bg);color:inherit;border-radius:32px 32px 0 0;overflow:hidden;font:inherit}
+dialog[open]{display:flex;flex-direction:column;animation:up .45s var(--glide)}
+dialog::backdrop{background:rgba(0,0,0,.5);animation:fade .3s}
+@keyframes up{from{transform:translateY(60%);opacity:.4}}
+@keyframes fade{from{opacity:0}}
+.sheet{display:grid;gap:20px;padding:0 24px 16px;overflow:auto;grid-template-columns:minmax(0,1fr)}
+dialog{touch-action:pan-y}
+dialog:before{content:"";flex:none;width:36px;height:4px;border-radius:2px;background:var(--mute);opacity:.6;margin:12px auto}
+.bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 24px calc(16px + env(safe-area-inset-bottom));flex:none}
+.bar .danger{margin-right:auto}
+@media(min-width:720px){dialog{margin:auto;border-radius:32px;max-height:86dvh}@keyframes up{from{transform:scale(.92);opacity:0}}dialog:before{visibility:hidden;margin:6px}}
+.oops{margin:0;padding:12px 24px 0;color:var(--bad);font-weight:600}
+.f{display:grid;gap:8px;min-width:0}
+.f>span,.f>label{font-weight:600;font-size:.92em}
+.in{width:100%;min-height:52px;padding:12px 16px;border-radius:16px;border:2px solid transparent;background:var(--surf);outline:0;color-scheme:light}
+.dark .in{color-scheme:dark}.dark option{background:var(--surf)}
+.in:focus{border-color:var(--pri)}
+textarea.in{resize:vertical;min-height:76px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sw{display:flex;align-items:center;gap:16px;min-height:48px;width:100%}
+.sw i{width:52px;height:32px;border-radius:16px;border:2px solid var(--mute);position:relative;flex:none;transition:background .25s,border-color .25s}
+.sw i:after{content:"";position:absolute;left:6px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--mute);transition:transform .35s var(--spring),background .2s,box-shadow .2s}
+.sw[aria-checked=true] i{background:var(--pri);border-color:var(--pri)}
+.sw[aria-checked=true] i:after{transform:translateX(20px);background:var(--on-pri);box-shadow:0 0 0 4px var(--on-pri)}
+
+/* message with undo */
+.app.layer{background:none;container-type:normal;position:static}
+.snack{position:fixed;z-index:20;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:8px;width:max-content;max-width:min(560px,calc(100vw - 32px));min-height:52px;padding:6px 8px 6px 20px;border-radius:18px;background:var(--ink);color:var(--bg);font-weight:500;animation:pop .45s var(--spring)}
+.snack .btn{color:inherit;text-decoration:underline;text-underline-offset:4px;min-height:44px;white-space:nowrap}
+@keyframes pop{from{transform:translateY(80px) scale(.9);opacity:0}}
+
+/* looks to choose from */
+.looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.lookb{display:grid;gap:10px;padding:16px;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:600;border-radius:var(--r);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden}
+.lookb[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--pri)}
+.lookb div{display:flex;gap:6px}.lookb div i{width:26px;height:26px;border-radius:min(var(--rs),13px);background:var(--pri)}.lookb div i+i{background:var(--pc)}.lookb div i+i+i{background:var(--acc)}
+.lookb.teen span{font-weight:850;letter-spacing:-.03em}.lookb.clean span{font-weight:300}
+
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+`;
+
+// ── what the page and all cards share ────────────────────────────────────
+const levelOf = (done) => Math.floor(Math.sqrt(done / 5)) + 1;
+class Base extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).innerHTML = `<style>${CSS}${this.constructor.css || ''}</style><div class="app adult"></div><div class="layer"></div>`;
+    this._app = this.shadowRoot.querySelector('.app');
+    this._layer = this.shadowRoot.querySelector('.layer');
+    this._sheet = null; this._drawn = false; this._seen = {};
+    const r = this.shadowRoot;
+    r.addEventListener('click', (e) => {
+      if (e.target.nodeName === 'DIALOG') return this.close();
+      const b = e.target.closest('[data-do]');
+      if (e.target.closest('.cheer')) return this._cheerEnd?.();
+      if (b && !b.disabled) this['do_' + b.dataset.do]?.(b.dataset, b);
+    });
+    r.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('.btn,.ib,.chip,.who button,.row,.tile,.lookb');
+      if (!b || b.disabled || calm()) return;
+      const q = b.getBoundingClientRect(), d = Math.hypot(q.width, q.height) * 2, s = document.createElement('span');
+      s.className = 'rip'; s.dataset.key = 'rip';
+      s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - q.left - d / 2}px;top:${e.clientY - q.top - d / 2}px`;
+      b.append(s); setTimeout(() => s.remove(), 560);
+    });
+    // pull a sheet down by its top to put it away
+    r.addEventListener('pointerdown', (e) => {
+      const d = r.querySelector('dialog[open]'), top = d?.getBoundingClientRect().top;
+      if (!d || e.target.closest('button,input,select,textarea') || e.clientY - top > 64) return;
+      const y0 = e.clientY;
+      const move = (m) => { d.style.transform = `translateY(${Math.max(0, m.clientY - y0)}px)`; };
+      const end = (m) => { r.removeEventListener('pointermove', move); ['pointerup', 'pointercancel'].forEach((n) => r.removeEventListener(n, end)); if (m.clientY - y0 > 90) this.close(m.clientY - y0); else { d.animate([{ transform: d.style.transform }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.3,1.4,.5,1)' }); d.style.transform = ''; } };
+      r.addEventListener('pointermove', move); ['pointerup', 'pointercancel'].forEach((n) => r.addEventListener(n, end));
+    });
+    r.addEventListener('input', (e) => { const k = e.target.dataset?.bind; if (k && this._sheet) { this._sheet[k] = e.target.value; if (e.target.nodeName === 'SELECT' || e.target.dataset.live) this.draw(); } });
+    r.addEventListener('cancel', (e) => { e.preventDefault(); this.close(); }, true);
+    r.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input.in')) r.querySelector('dialog .fill')?.click(); });
+  }
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (first) { fonts(); this.store = Store.of(hass); }
+    if (this._tongue !== hass.language) { this._tongue = hass.language; speak(hass.language, hass.connection).then(() => { this._ready = true; if (this.isConnected) this.join(); }); }
+    const people = Object.keys(hass.states).filter((e) => e.startsWith('person.')).map((e) => e + hass.states[e].attributes.friendly_name + hass.states[e].attributes.entity_picture);
+    const key = !!hass.themes?.darkMode + hass.language + people.join();
+    if (key !== this._look) { this._look = key; this.draw(); }
+  }
+  get hass() { return this._hass; }
+  connectedCallback() {
+    if (this._ready) this.join();
+    // time slots open and close while the page is showing
+    this._clock = setInterval(() => { if (!document.hidden && !this._sheet && this.d?.tasks.some((x) => x.time_from || x.time_to)) this.draw(); }, 30000);
+  }
+  disconnectedCallback() { this.store?.fans.delete(this._fan); clearInterval(this._clock); }
+  join() { this.store.fans.add(this._fan ||= () => this.draw()); this.draw(); }
+
+  get d() { return this.store?.data; }
+  get me() { return this.d.me; }
+  person(p) { return this.d.people[p]; }
+  get earners() { return Object.keys(this.d.people).filter((p) => this.person(p).role !== 'tablet'); }
+  name(p) { return this._hass.states[p]?.attributes.friendly_name || short(p || ''); }
+  first(p) { return this.name(p).split(' ')[0]; }
+  num(v) { return new Intl.NumberFormat(LANG, { maximumFractionDigits: 2 }).format(v || 0); }
+  say(v, unit) { const u = this.d.settings[unit], n = this.num(v); return unit === 'money' && /^[^\w\s.]+$/.test(u) ? u + n : `${n} ${u}`; }
+  // `count` is a name: the number runs up or down when it changes
+  amt(v, unit, count) { return `<span class="amt ${unit}"><i></i><span${count ? ` data-n="${v}" data-u="${unit}" data-key="${esc(count)}"` : ''}${unit === 'coins' ? ` title="${esc(this.d.settings.coins)}"` : ''}>${unit === 'money' ? esc(this.say(v, unit)) : this.num(v)}</span></span>`; }
+  day(iso) {
+    const n = Math.round((asDate(iso.slice(0, 10)) - asDate(this.d.today)) / DAY), d = asDate(iso.slice(0, 10)), f = (o) => d.toLocaleDateString(LANG, o);
+    return n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : n === -1 ? t('Yesterday') : n > 1 && n < 7 ? f({ weekday: 'long' }) : f({ day: 'numeric', month: 'short' });
+  }
+  month(m) { return asDate(m + '-15').toLocaleDateString(LANG, { month: 'long' }); }
+  Month(m) { const x = this.month(m); return x[0].toUpperCase() + x.slice(1); }
+
+  // ── time slots ─────────────────────────────────────────────────────────
+  clock() { return new Date().toLocaleTimeString('en-GB', { timeZone: this._hass.config?.time_zone, hour: '2-digit', minute: '2-digit' }); }
+  // ahead (another day), soon (later today), due (its time is now), late, or free (any time)
+  phase(x) {
+    const now = this.clock();
+    if (x.due > this.d.today) return 'ahead';
+    if (x.due && x.due < this.d.today) return 'late';
+    if (!x.time_from && !x.time_to) return 'free';
+    if (x.time_from && now < x.time_from) return 'soon';
+    return x.time_to && now >= x.time_to ? 'late' : 'due';
+  }
+  slotText(from, to) { return from && to ? t('{from} to {to}', { from, to }) : from ? t('from {from}', { from }) : t('before {to}', { to }); }
+  can(p) { return this.me.manage || p === this.me.person; }
+
+  av(p, size = 44, ring) {
+    const pic = this._hass.states[p]?.attributes.entity_picture;
+    return `<span class="av${ring === undefined ? '' : ' ring'}" style="--s:${size}px">${pic ? `<img src="${esc(pic)}" alt="">` : `<b>${esc(this.name(p)[0] || '?')}</b>`}${ring === undefined ? '' : `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45"/><circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${Math.max(0.01, ring * 100)} 200" ${ring ? '' : 'opacity="0"'}/></svg>`}</span>`;
+  }
+
+  // one coin for every chore paid this month
+  coins(p) {
+    const m = this.d.today.slice(0, 7), out = [];
+    this.d.ledger.filter((r) => r.person === p && r.month === m).forEach((r) => {
+      if (r.kind === 'chore') out.push(r);
+      else if (r.kind === 'undo') { const i = out.findLastIndex((o) => o.task === r.task); if (i >= 0) out.splice(i, 1); }
+    });
+    return out;
+  }
+  jar(p, theme) {
+    const all = this.coins(p), list = all.slice(-38), seen = (this._seen[p] ??= list.length);
+    const at = (i) => {
+      let row = 0, left = i;
+      while (left >= (row % 2 ? 4 : 5)) { left -= row % 2 ? 4 : 5; row++; }
+      const j = ((i * 7919) % 11) - 5;
+      return [(row % 2 ? 61 : 48) + left * 26 + j * 0.5, 192 - row * 18.5 + j * 0.3, (i * 47) % 50 - 25];
+    };
+    const star = (r) => Array.from({ length: 10 }, (_, k) => { const a = k * Math.PI / 5, q = k % 2 ? r * 0.52 : r; return `${(q * Math.sin(a)).toFixed(1)},${(-q * Math.cos(a)).toFixed(1)}`; }).join(' ');
+    const face = theme === 'tots' ? `<polygon class="f" points="${star(17)}" stroke-linejoin="round"/>` : theme === 'teen' ? '<rect class="f" x="-12" y="-12" width="24" height="24" rx="8"/><path class="n" d="M-4 4L4-4"/>' : '<circle class="f" r="13"/><circle class="n" r="8.6"/>';
+    return `<svg class="jar" viewBox="0 0 200 222" role="img" aria-label="${h('{n} chores paid this month', { n: all.length })}">
+      <path class="glass" d="M52 38h96c4 12 26 18 26 44v98c0 20-12 30-30 30H56c-18 0-30-10-30-30V82c0-26 22-32 26-44z"/>
+      ${list.map((r, i) => { const [x, y, a] = at(i); return `<g data-key="${r.id}" class="c${r.unit === 'coins' ? ' gem' : ''}" style="--d:${i < seen ? i * 24 : 520}ms"><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a})">${face}</g></g>`; }).join('')}
+      <path class="shine" d="M42 96v62"/><rect class="lid" x="44" y="14" width="112" height="25" rx="12"/></svg>`;
+  }
+
+  // ── a chore ────────────────────────────────────────────────────────────
+  row(x, opt = {}, n = 0) {
+    const todo = x.status === 'open', ph = todo ? this.phase(x) : '', oldDay = x.due && x.due < this.d.today;
+    const min = (c) => c.split(':').reduce((a, y) => a * 60 + +y, 0);
+    const day = ph === 'ahead' ? `<span class="day">${esc(this.day(x.due))}</span>` : todo && oldDay ? `<span class="day late">${h('From {day}', { day: this.day(x.due).toLowerCase() })}</span>` : '';
+    const slot = todo && (x.time_from || x.time_to) && !oldDay ? `<span class="time${ph === 'late' ? ' late' : ''}">${icon('mdi:clock-outline')}${esc(ph === 'late' ? t('Late, it was before {to}', { to: x.time_to }) : this.slotText(ph === 'due' && x.time_to ? '' : x.time_from, x.time_to))}</span>` : '';
+    const part = ph === 'due' && x.time_from && x.time_to ? (min(x.time_to) - min(this.clock())) / (min(x.time_to) - min(x.time_from)) : null;
+    const who = opt.who && x.person ? `<span>${esc(this.first(x.person))}</span>` : '';
+    const mine = this.me.manage || this.me.role === 'tablet' || !x.person || x.person === this.me.person, title = x.title;
+    let end = '';
+    if (opt.approve) end = `<button class="ib" data-do="reject" data-id="${x.id}" aria-label="${h('Send {title} back', { title })}">${icon('mdi:undo-variant')}</button><button class="ib on" data-do="approve" data-id="${x.id}" aria-label="${h('Approve {title}', { title })}">${icon('mdi:check-bold')}</button>`;
+    else if (!todo) end = mine && (x.status === 'pending' || this.me.manage || !x.approve) ? `<button class="ib" data-do="undo" data-id="${x.id}" aria-label="${h('Undo {title}', { title })}">${icon('mdi:undo-variant')}</button>` : '';
+    else if (mine) end = `<button class="tick" data-do="tick" data-id="${x.id}" aria-label="${h('Done: {title}', { title })}">${COOKIE}${icon('mdi:check-bold')}</button>`;
+    return `<article class="task${x.status === 'done' ? ' was' : ''}${ph === 'due' ? ' due' : ph === 'soon' ? ' soon' : ''}" data-key="${x.id}" style="--n:${n % 5}"><div class="pic">${COOKIE}${icon(x.icon)}</div>
+      <div class="grow"><div class="t">${esc(title)}</div>${x.note && todo ? `<div class="mute small">${esc(x.note)}</div>` : ''}<div class="m">${who}${day}${slot}${opt.claim ? this.claimer(x) : ''}${opt.claim === undefined ? this.taken(x) : ''}</div></div>
+      ${x.value ? `<span class="price">${this.amt(x.value, x.unit)}</span>` : ''}${end}${part === null ? '' : `<span class="left${part < 0.2 ? ' hurry' : ''}"><i style="width:${(part * 100).toFixed(1)}%"></i></span>`}</article>`;
+  }
+  claimer(t) {
+    const p = this.focus;
+    if (t.open && !t.person && p && (this.me.manage || this.me.role === 'tablet' || p === this.me.person)) return `<button class="btn bare small" style="min-height:32px;margin-left:-12px" data-do="claim" data-id="${t.id}">${p === this.me.person ? h('Save it for me') : h('Save it for {name}', { name: this.first(p) })}</button>`;
+    return '';
+  }
+  taken(x) { return x.open && x.person && x.status === 'open' && this.can(x.person) ? `<button class="btn bare small" style="min-height:32px;margin-left:-12px" data-do="release" data-id="${x.id}">${h('Let someone else')}</button>` : ''; }
+  list(tasks, opt = {}) { return `<div class="list${opt.plain ? '' : ' do'}">${tasks.map((x, i) => this.row(x, opt, i)).join('')}</div>`; }
+
+  // the person this screen is about; null means the whole family
+  get focus() { return this.me.role && this.me.role !== 'tablet' ? this.me.person : null; }
+  mine(p) { return this.d.tasks.filter((t) => t.person === p && t.status === 'open').sort((a, b) => this.order(a).localeCompare(this.order(b))); }
+  order(x) { return `${x.due || '9'} ${{ late: 0, due: 1, free: 2 }[this.phase(x)] ?? 3} ${x.time_from || x.time_to || '99'}`; }
+  now(p) { return this.mine(p).filter((t) => !t.due || t.due <= this.d.today); }
+  later(p) { return this.mine(p).filter((t) => t.due > this.d.today); }
+  grabs(p) { return this.d.tasks.filter((t) => t.status === 'open' && !t.person && (!p || !t.for.length || t.for.includes(p))).sort((a, b) => this.order(a).localeCompare(this.order(b))); }
+  waiting(p) { return this.d.tasks.filter((t) => t.status === 'pending' && (!p || t.person === p)); }
+  finished(p) { return this.d.tasks.filter((t) => t.status === 'done' && (!p || t.person === p) && t.done_at?.slice(0, 10) === this.d.today); }
+
+  // ── doing things ───────────────────────────────────────────────────────
+  async run(action, data, said, undo) {
+    try {
+      const r = await this.store.do(action, data);
+      if (said) this.snack(said, undo && { undo });
+      return r ?? true;
+    } catch (e) {
+      const why = e?.message || t('That didn’t work. Try again');
+      if (this._sheet) { this._sheet.error = why; this.draw(); } else this.snack(why);
+      return null;
+    }
+  }
+  snack(text, more) { clearTimeout(this._snackT); this._snack = { text, ...more, n: Date.now() }; this.draw(); this._snackT = setTimeout(() => { this._snack = null; this.draw(); }, more?.undo ? 7000 : 4200); }
+  // save what a sheet holds, and close it when that worked
+  async keep(action, data, said) { if (await this.run(action, data)) { await this.close(); this.snack(said); } }
+  open(sheet) { this._sheet = sheet; this.draw(); }
+  async close(from = 0) {
+    const s = this._sheet, d = this.shadowRoot.querySelector('dialog');
+    if (!s) return;
+    if (d.open && !calm()) await d.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(100%)', opacity: innerWidth < 720 ? 1 : 0 }], { duration: 200, easing: 'cubic-bezier(.3,0,1,1)' }).finished.catch(() => {});
+    d.style.transform = '';
+    if (this._sheet === s) { this._sheet = null; this.draw(); }
+  }
+  do_close() { this.close(); }
+  do_set(x) { let v = x.v; if (v === 'true' || v === 'false') v = v === 'true'; this._sheet[x.k] = v; this.draw(); }
+  do_toggle(x) { this._sheet[x.k] = !this._sheet[x.k]; this.draw(); }
+  do_pick(x) { const a = this._sheet[x.k], v = x.n ? Number(x.v) : x.v; this._sheet[x.k] = a.includes(v) ? a.filter((y) => y !== v) : [...a, v]; this.draw(); }
+  do_go(x) { go(x.path); }
+  do_undoSnack() { const id = this._snack?.undo; this._snack = null; this.run('undo', { task: id }); this.draw(); }
+  do_undo(x) { this.run('undo', { task: x.id }, t('Back on the list')); }
+  do_release(x) { this.run('release', { task: x.id }); }
+  do_claim(x) { this.run('claim', { task: x.id, person: this.focus }, t('Saved for {name}', { name: this.first(this.focus) })); }
+  do_approve(x) { const y = this.d.tasks.find((z) => z.id === x.id); this.run('approve', { task: x.id }, y.value ? t('{name} got {value}', { name: this.first(y.person), value: this.say(y.value, y.unit) }) : t('Approved'), x.id); }
+  async do_approveAll(x, b) { b.disabled = true; const all = this.waiting(); for (const y of all) if (!(await this.run('approve', { task: y.id }))) return; this.snack(tn(all.length, '{n} chore approved', '{n} chores approved')); }
+  do_reject(x) { const y = this.d.tasks.find((z) => z.id === x.id); this.run('reject', { task: x.id }, t('Sent back to {name}', { name: this.first(y.person) })); }
+  do_tick(x, b) {
+    const t = this.d.tasks.find((y) => y.id === x.id);
+    if (!t.person && !this.focus) return this.open({ type: 'who', task: t.id });
+    this.finish(t, t.person || this.focus, b);
+  }
+  async do_by(x) { const y = this.d.tasks.find((z) => z.id === this._sheet.task); await this.close(); if (y) this.finish(y, x.p, this.shadowRoot.querySelector(`[data-key="${y.id}"] .tick`)); }
+  async finish(y, p, b) {
+    if (this._busy === y.id) return;
+    this._busy = y.id;
+    const from = b?.getBoundingClientRect(), card = b?.closest('.task');
+    b?.classList.add('done');
+    navigator.vibrate?.(18);
+    window.dispatchEvent(new CustomEvent('haptic', { detail: 'success' }));
+    if (!calm()) await new Promise((r) => setTimeout(r, 260));
+    card?.classList.add('gone');
+    const direct = !y.approve || this.me.manage, value = this.say(y.value, y.unit);
+    const said = !y.value ? t('Done!') : !direct ? t('Done! {value} after a parent’s OK', { value }) : p === this.me.person ? t('{value} in your bank', { value }) : t('{value} in {whose} bank', { value, whose: of(this.first(p)) });
+    const ok = await this.run('complete', { task: y.id, person: p }, said, y.id);
+    this._busy = null;
+    if (!ok) { b?.classList.remove('done'); card?.classList.remove('gone'); return; }
+    if (from) this.fly(from, y.unit);
+    if (!this.now(p).length && y.person) this.party(from);
+  }
+  coinSvg(unit) { const s = document.createElement('div'); s.className = 'fly' + (unit === 'coins' ? ' gem' : ''); s.innerHTML = '<svg viewBox="-16 -16 32 32"><circle r="14"/><circle r="9" fill="none" style="fill:none"/></svg>'; this._layer.append(s); return s; }
+  fly(from, unit) {
+    const jar = this.shadowRoot.querySelector('.jarbtn');
+    if (calm() || !jar) return;
+    const to = jar.getBoundingClientRect(), x0 = from.left + from.width / 2 - 17, y0 = from.top + from.height / 2 - 17, x1 = to.left + to.width / 2 - 17, y1 = Math.max(-40, to.top + 4);
+    const s = this.coinSvg(unit), up = Math.min(y0, y1) - 70;
+    s.animate([0, 0.25, 0.5, 0.75, 1].map((k) => ({ transform: `translate(${x0 + (x1 - x0) * k}px,${(1 - k) ** 2 * y0 + 2 * (1 - k) * k * up + k * k * y1}px) rotateY(${k * 900}deg) scale(${1 + Math.sin(k * Math.PI) * 0.5})` })), { duration: 640, easing: 'cubic-bezier(.3,0,.6,1)' })
+      .finished.then(() => { s.remove(); jar.classList.add('gulp'); setTimeout(() => jar.classList.remove('gulp'), 620); }).catch(() => s.remove());
+  }
+  // the day's list is empty: one burst, from where the last chore was
+  party(from) {
+    if (calm() || !from) return;
+    const x0 = from.left + from.width / 2, y0 = from.top;
+    for (let i = 0; i < 22; i++) {
+      const s = this.coinSvg(i % 3 ? 'money' : 'coins'), a = -Math.PI / 2 + (i / 21 - 0.5) * 2.4, v = 150 + (i * 53) % 130, x = Math.cos(a) * v, y = Math.sin(a) * v;
+      s.animate([{ transform: `translate(${x0}px,${y0}px) scale(.3)`, opacity: 1 }, { transform: `translate(${x0 + x}px,${y0 + y}px) rotateY(400deg) scale(.8)`, opacity: 1, offset: 0.4, easing: 'cubic-bezier(.5,0,1,1)' }, { transform: `translate(${x0 + x * 1.5}px,${y0 + 420}px) rotateY(1100deg) scale(.7)`, opacity: 0 }], { duration: 1500 + (i * 37) % 400, easing: 'cubic-bezier(0,.6,.4,1)' }).finished.finally(() => s.remove());
+    }
+  }
+
+  cheer(text, inner) {
+    if (calm() || this._layer.querySelector('.cheer')) return;
+    this._layer.insertAdjacentHTML('beforeend', `<div class="cheer" role="status"><div class="medal">${COOKIE}${inner}</div><h1>${esc(text)}</h1></div>`);
+    const el = this._layer.querySelector('.cheer');
+    this._cheerEnd = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 350); this._cheerEnd = null; };
+    setTimeout(() => this.party({ left: innerWidth / 2, top: innerHeight / 2, width: 0, height: 0 }), 380);
+    setTimeout(() => this._cheerEnd?.(), 3000);
+  }
+  // a new level or a goal within reach, for the person on the screen
+  milestones(theme) {
+    const p = this.focus, x = p && this.person(p);
+    if (!x || !['tots', 'kids', 'teen'].includes(theme)) return;
+    const now = { level: levelOf(x.done), goal: !!x.goal && x[x.goal.unit] >= x.goal.amount, name: x.goal?.title }, was = (this._mile ||= {})[p];
+    this._mile[p] = now;
+    if (!was) return;
+    if (now.level > was.level) this.cheer(t('Level {n}!', { n: now.level }), `<b>${now.level}</b>`);
+    else if (now.goal && !was.goal && was.name === now.name) this.cheer(t('You can afford it!'), icon('mdi:flag-checkered'));
+  }
+  // numbers run to their new value
+  count() {
+    this._app.querySelectorAll('[data-n]').forEach((el) => {
+      const to = +el.dataset.n, u = el.dataset.u, from = el._n;
+      el._n = to;
+      if (from === undefined || from === to || calm()) return;
+      const t0 = performance.now(), whole = Number.isInteger(from) && Number.isInteger(to), id = (el._run = (el._run || 0) + 1);
+      const step = (now) => {
+        if (el._run !== id || !el.isConnected) return;
+        const k = Math.min(1, (now - t0) / 900), v = from + (to - from) * (1 - (1 - k) ** 3), y = k === 1 ? to : whole ? Math.round(v) : Math.round(v * 10) / 10;
+        el.textContent = u === 'money' ? this.say(y, u) : this.num(y);
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  sky(theme) {
+    const hour = +this.clock().slice(0, 2), i = (n, f) => Array.from({ length: n }, (_, k) => f(k)).join('');
+    if (theme === 'tots') { const sun = this._hass.states['sun.sun']?.state, night = this._hass.themes?.darkMode || (sun ? sun === 'below_horizon' : hour < 6 || hour >= 20); return `<div class="sky${night ? ' night' : ''}" aria-hidden="true"><i class="cloud" style="top:120px"></i><i class="cloud" style="top:260px"></i><i class="cloud" style="top:460px"></i><i class="sun"></i>${this._hass.themes?.darkMode ? i(14, (k) => `<i class="star" style="left:${(k * 37 + 9) % 97}%;top:${(k * 53) % 420 + 20}px;animation-delay:-${(k * 7) % 30 / 10}s"></i>`) : ''}</div>`; }
+    if (theme === 'kids') return `<div class="sky" aria-hidden="true">${i(9, (k) => `<i class="bubble" style="left:${(k * 41 + 6) % 94}%;width:${18 + (k * 17) % 46}px;height:${18 + (k * 17) % 46}px;animation-duration:${17 + (k * 5) % 14}s;animation-delay:-${(k * 7) % 27}s"></i>`)}</div>`;
+    return theme === 'teen' ? '<div class="sky" aria-hidden="true"><i class="blob"></i><i class="blob"></i></div>' : '';
+  }
+  // things arrive one after another when a screen opens; from the side when it replaces another
+  enter(dx = 0) {
+    if (calm()) return;
+    const parts = [...this._app.querySelectorAll('.top>*,h1,.hero .stat,.level,.jarbtn,.sec>header,.list>*,.tile,.box,.empty,.sum,.acts .btn,.people>.sec>.row,.hd,.lookb')].filter((e) => !e.closest('dialog') && e.offsetParent && e.getBoundingClientRect().top < innerHeight);
+    parts.forEach((e, i) => e.animate([{ opacity: 0, transform: dx ? `translateX(${dx}px)` : 'translateY(34px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: dx ? 420 : 560, delay: Math.min(i, 16) * (dx ? 14 : 34), easing: dx ? 'cubic-bezier(.2,0,0,1)' : 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' }));
+  }
+
+  // ── sheets every screen can open ───────────────────────────────────────
+  sheetWho(s) {
+    const y = this.d.tasks.find((x) => x.id === s.task);
+    const people = this.earners.filter((p) => !y?.for.length || y.for.includes(p));
+    return [t('Who did it?'), `<div class="chips" style="justify-content:center">${people.map((p) => `<button class="tile clip" data-do="by" data-p="${p}" style="display:grid;justify-items:center;gap:8px;padding:12px;border-radius:24px;font-weight:600">${this.av(p, 76)}${esc(this.first(p))}</button>`).join('')}</div>`, ''];
+  }
+
+  scene() { return 'card'; }
+  draw() {
+    if (!this._hass || !this._ready) return;
+    const theme = this.d && Object.keys(this.d.people).length ? this.theme() : 'adult';
+    this._app.className = `app ${theme}${this._hass.themes?.darkMode ? ' dark' : ''}`;
+    this._layer.className = this._app.className + ' layer';
+    let html;
+    if (!this.d) html = this.store?.error ? `<div class="empty" style="margin:16px">${icon('mdi:connection')}<span>${esc(this.store.error)}. ${h('Trying again…')}</span></div>` : '<div style="min-height:120px"></div>';
+    else html = this.html(theme);
+    const sheet = this._sheet && this.d ? this['sheet' + this._sheet.type[0].toUpperCase() + this._sheet.type.slice(1)](this._sheet) : null;
+    html += `<dialog aria-label="${esc(sheet?.[0] || '')}">${sheet ? `<div class="sheet"><h2>${esc(sheet[0])}</h2>${sheet[1]}</div>${this._sheet.error ? `<p class="oops" role="alert">${esc(this._sheet.error)}</p>` : ''}${sheet[2] ? `<div class="bar">${sheet[2]}</div>` : ''}` : ''}</dialog>`;
+    const scene = this.d ? this.scene() : null, fresh = scene !== this._scene;
+    const old = new Map([...this._app.querySelectorAll('.list>[data-key]')].map((n) => [n.dataset.key, n.getBoundingClientRect()]));
+    const tpl = document.createElement('template');
+    tpl.innerHTML = (this.d ? this.sky(theme) : '') + html;
+    morph(this._app, tpl.content);
+    const n = this._snack, shown = this._layer.querySelector('.snack');
+    if (shown?.dataset.n !== String(n?.n)) {
+      shown?.remove();
+      if (n) this._layer.insertAdjacentHTML('afterbegin', `<div class="snack" role="status" data-n="${n.n}"><span class="grow">${esc(n.text)}</span>${n.undo ? `<button class="btn bare" data-do="undoSnack">${h('Undo')}</button>` : '<span style="width:12px"></span>'}</div>`);
+    }
+    const dlg = this.shadowRoot.querySelector('dialog');
+    if (sheet && !dlg.open) { dlg.showModal(); if (matchMedia('(pointer:coarse)').matches) dlg.querySelector('.in')?.blur(); } else if (!sheet && dlg.open) dlg.close();
+    if (this.d) { this.count(); this.milestones(theme); }
+    if (fresh && this.d) { this.enter(this._drawn ? this._from || 0 : 0); this._scene = scene; } else if (this._drawn && this.d && !calm()) {
+      this._app.querySelectorAll('.list>[data-key]').forEach((n) => {
+        const a = old.get(n.dataset.key), b = n.getBoundingClientRect();
+        if (!a) n.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,1.2,.4,1)' });
+        else if (Math.abs(a.top - b.top) + Math.abs(a.left - b.left) > 1) n.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,0,0,1)' });
+      });
+    }
+    this._drawn = !!this.d;
+  }
+}
+
+// ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
+const VIEWS = { today: ['Today', 'mdi:checkbox-marked-circle-auto-outline'], bank: ['Bank', 'mdi:piggy-bank-outline'], family: ['Family', 'mdi:account-group-outline'], manage: ['Manage', 'mdi:tune-variant'] };
+class Panel extends Base {
+  static css = `
+:host{height:100vh;height:100dvh;overflow:hidden}
+.app{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;transition:background .6s}
+.app.layer{display:block;height:0}
+main{overflow:auto;overflow-x:clip;padding:0 16px 120px;position:relative;z-index:1;grid-row:1}
+.sky{grid-area:1/1/-1/-1;position:absolute}
+.wrap{display:grid;gap:28px;max-width:1180px;margin:0 auto;grid-template-columns:minmax(0,1fr)}
+.top{display:flex;align-items:center;gap:8px;min-height:64px;padding-top:env(safe-area-inset-top)}
+.top .who{flex:1;min-width:0}
+.top h1{padding:16px 0}
+nav{position:relative;display:flex;justify-content:center;gap:4px;padding:10px 8px calc(12px + env(safe-area-inset-bottom));background:var(--surf);z-index:3!important}
+nav .n{flex:1;max-width:132px;display:grid;justify-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--mute);position:relative}
+nav .n span{display:grid;place-items:center;width:60px;height:34px;border-radius:17px;position:relative}
+nav .n span:before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--pc);transform:scaleX(.3);opacity:0;transition:transform .4s var(--spring),opacity .15s}
+nav .n span ha-icon{position:relative;transition:transform .4s var(--spring)}
+nav .n:active ha-icon{transform:scale(.8)}
+nav .n[aria-current]{color:var(--ink)}nav .n[aria-current] span{color:var(--on-pc)}nav .n[aria-current] span:before{transform:none;opacity:1}nav .n[aria-current] ha-icon{transform:scale(1.08)}
+nav em{position:absolute;right:8px;top:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--acc);color:var(--on-acc);font:700 12px/20px var(--font);text-align:center;animation:pop .5s var(--spring)}
+.fab{position:absolute;right:16px;bottom:calc(100% + 16px);width:64px;height:64px;border-radius:22px;background:var(--pri);color:var(--on-pri);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.24);transition:border-radius .35s var(--spring),transform .3s var(--spring);animation:pop .5s var(--spring)}
+.fab:active{border-radius:32px;transform:scale(.94) rotate(90deg)}.fab ha-icon{--mdc-icon-size:30px}
+.snack{bottom:calc(100px + env(safe-area-inset-bottom))}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(118px,32cqi,250px);gap:8px 20px;align-items:center}
+.hero>div{display:grid;gap:18px}
+.tots .hero{padding-top:40px}
+.teen .hero{align-items:end}
+.clean .hero{grid-template-columns:minmax(0,1fr)}
+.level{display:grid;gap:8px;max-width:360px}.level p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;font-weight:600}.level span{white-space:nowrap}
+.cols{display:grid;gap:28px;grid-template-columns:minmax(0,1fr);align-items:start}
+.people{display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));align-items:start}
+.spread .list{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px}.spread .task{border-radius:var(--rs)!important}
+.vault{display:grid;gap:20px;grid-template-columns:minmax(0,1fr);align-items:center}
+.vault .jarbtn{max-width:min(280px,64cqi);margin:0 auto}
+.sums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sum{display:grid;gap:4px;align-content:start}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts:empty{display:none}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.tile{display:grid;justify-items:start;align-content:space-between;gap:12px;min-height:148px;padding:18px;border-radius:var(--r);background:var(--surf);font-weight:600;overflow:hidden;transition:border-radius .35s var(--spring),transform .25s var(--spring)}
+.tile:active:not(:disabled){transform:scale(.97)}
+.tile .pic{width:52px;height:52px}.tile:not(:disabled) .pic .shape{animation:turn 16s linear infinite}
+.tile:disabled{opacity:1}.tile:disabled .pic{filter:grayscale(1);opacity:.5}
+.row{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;background:var(--surf);border-radius:var(--rs);overflow:hidden}
+.list>.row:first-child{border-top-left-radius:var(--r);border-top-right-radius:var(--r)}.list>.row:last-child{border-bottom-left-radius:var(--r);border-bottom-right-radius:var(--r)}
+.row .grow b{font-weight:600;display:block;overflow-wrap:anywhere}
+.right b{display:block;line-height:1.1}
+.minus{color:var(--mute)}
+.words .task.f{display:grid;gap:8px;padding:14px 16px}.words .in{min-height:48px;background:var(--surf2);field-sizing:content}.words span{overflow-wrap:anywhere;font-weight:400}
+.words .late{color:var(--bad)}
+.pay{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}.pay .grow{min-width:140px}
+@container (min-width:760px){
+.vault{grid-template-columns:minmax(200px,300px) minmax(0,1fr);gap:48px}
+.vault .jarbtn{max-width:none}
+.clean .vault{grid-template-columns:minmax(0,1fr)}
+}
+@container (min-width:1000px){
+.cols.split{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px}
+.hero{grid-template-columns:minmax(0,1fr) 250px}
+}
+@media (min-width:900px){
+.snack{bottom:28px}
+.app{grid-template:minmax(0,1fr)/96px minmax(0,1fr)}
+main{grid-area:1/2;padding:0 32px 48px}
+nav{grid-area:1/1;flex-direction:column;justify-content:flex-start;align-items:center;gap:16px;padding:16px 0}
+nav .n{flex:none}
+.fab{position:static;width:60px;height:60px;box-shadow:none;order:-1;margin-bottom:12px}
+}
+`;
+  constructor() {
+    super();
+    this.shadowRoot.addEventListener('change', (e) => { const k = e.target.dataset?.word; if (k !== undefined) this.word(k, e.target.value); });
+    this.shadowRoot.addEventListener('input', (e) => { if (e.target.dataset?.find) this.find(e.target.value); });
+  }
+  set route(r) {
+    const p = r?.path;
+    if (p === this._path) return;
+    const i = this.d ? Object.keys(VIEWS).indexOf(this.view) : 0;
+    this._path = p; this._sheet = null;
+    this._from = this.d ? Math.sign(Object.keys(VIEWS).indexOf(this.view) - i) * 48 : 0;
+    this.draw();
+    this.shadowRoot.querySelector('main')?.scrollTo(0, 0);
+  }
+  set narrow(n) { if (n !== this._narrow) { this._narrow = n; this.draw(); } }
+  set panel(p) { this._panel = p; }
+  get parts() { return (this._path || location.pathname.replace(/^\/skilling/, '')).split('/').filter(Boolean); }
+  get view() { const v = this.parts[0]; if (v === 'translate' && this.me.manage) return v; return VIEWS[v] && (v !== 'manage' || this.me.manage) ? v : 'today'; }
+  get free() { return this.me.manage || this.me.role === 'tablet'; }
+  get focus() {
+    const seg = this.parts[1], p = 'person.' + seg;
+    if (this.free && seg === 'all') return null;
+    if (this.free && seg && this.person(p)) return p;
+    return super.focus;
+  }
+  scene() { return this.view + this.focus + (this.view === 'translate' ? this.parts[1] + !!this._tr : ''); }
+  theme() { const p = ['family', 'manage', 'translate'].includes(this.view) ? this.me.person : this.focus || this.me.person; return this.person(p)?.theme || 'adult'; }
+  to(view, p) { return `/skilling/${view}${p === undefined ? '' : '/' + (p ? short(p) : 'all')}`; }
+
+  html(theme) {
+    if (!Object.keys(this.d.people).length) return this.setup();
+    if (!this.me.role && !this.me.manage) return `<main><div class="wrap"><div class="top">${this.menu()}</div>${this.none('mdi:account-question', h('You aren’t part of the family here yet. Ask a parent to add you under Manage'))}</div></main>`;
+    const v = this.view, wait = this.me.manage ? this.waiting().length + this.d.claims.filter((c) => !c.given).length : 0;
+    const seg = this.parts[1] && this.free ? '/' + this.parts[1] : '';
+    return `<main><div class="wrap">${this[v](theme)}</div></main>
+      <nav aria-label="Skilling">${Object.entries(VIEWS).filter(([k]) => k !== 'manage' || this.me.manage).map(([k, [n, i]]) => `<button class="n" data-do="go" data-path="/skilling/${k}${k === 'today' || k === 'bank' ? seg : ''}"${k === v || (v === 'translate' && k === 'manage') ? ' aria-current="page"' : ''}><span>${icon(i)}</span>${h(n)}${k === 'family' && wait ? `<em>${wait}</em>` : ''}</button>`).join('')}
+      ${this.me.manage && (v === 'today' || v === 'manage') ? `<button class="fab clip" data-do="newChore" aria-label="${h('Add a chore')}">${icon('mdi:plus')}</button>` : ''}</nav>`;
+  }
+  menu() { return this._narrow || this._hass.dockedSidebar === 'always_hidden' ? `<button class="ib" data-do="menu" aria-label="${h('Open the Home Assistant menu')}">${icon('mdi:menu')}</button>` : ''; }
+  do_menu() { this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })); }
+  top(view, all, title) {
+    const people = this.free && view ? `<div class="who">${all ? `<button data-do="go" data-path="${this.to(view, null)}" aria-pressed="${!this.focus}"><span class="ib">${icon('mdi:home-heart')}</span>${h('Everyone')}</button>` : ''}${this.earners.map((p) => `<button data-do="go" data-path="${this.to(view, p)}" aria-pressed="${p === this.focus}">${this.av(p, 44)}${esc(this.first(p))}</button>`).join('')}</div>` : title ? `<h1 class="grow">${title}</h1>` : '<span class="grow"></span>';
+    const p = this.focus || this.me.person;
+    return `<div class="top">${this.menu()}${people}${this.person(p) && this.can(p) ? `<button class="ib" data-do="looks" data-p="${p}" aria-label="${h('Change the look')}">${icon('mdi:palette-outline')}</button>` : ''}</div>`;
+  }
+  none(i, text) { return `<div class="empty">${icon(i)}<span>${text}</span></div>`; }
+  sec(title, body, more = '', cls = '') { return `<section class="sec ${cls}" data-key="s-${esc(title)}"><header><h2>${title}</h2>${more}</header>${body}</section>`; }
+  jarFor(p, theme) { return theme === 'clean' ? '' : `<button class="jarbtn" data-do="go" data-path="${this.to('bank', this.free ? p : undefined)}" aria-label="${h('Open the bank')}">${this.jar(p, theme)}</button>`; }
+
+  // ── today ──────────────────────────────────────────────────────────────
+  today(theme) {
+    const p = this.focus;
+    if (!p) return this.everyone();
+    const me = this.person(p), all = this.now(p), now = all.filter((x) => this.phase(x) !== 'soon'), soon = all.filter((x) => this.phase(x) === 'soon'), later = this.later(p), grabs = this.grabs(p), wait = this.waiting(p), done = this.finished(p);
+    const n = all.length, name = this.first(p), did = done.length + wait.length;
+    const head = theme === 'tots' ? (n || !did ? h('Hi {name}!', { name }) : h('You did it!')) : n ? (theme === 'kids' ? h('{name}, {n} to go', { name, n }) : esc(tn(n, '{n} chore left today', '{n} chores left today'))) : did ? h('All done for today') : h('Nothing to do today');
+    const level = levelOf(me.done), from = 5 * (level - 1) ** 2, next = 5 * level ** 2, stats = [];
+    if (me.streak > 1) stats.push(`<span class="stat">${icon('mdi:fire', 'flame')}${h('{n} days in a row', { n: me.streak })}</span>`);
+    if (theme !== 'tots') ['money', 'coins'].forEach((u) => { if (me['month_' + u] || (u === 'money' && !me.month_coins)) stats.push(`<span class="stat">${this.amt(me['month_' + u], u, 'm' + u + p)} ${h('this month')}</span>`); });
+    const own = p === this.me.person ? h('Your chores') : h('{whose} chores', { whose: of(name) });
+    return `${this.top('today', true)}
+      <section class="hero"><div><h1>${head}</h1>${theme === 'kids' ? `<div class="level"><p><span>${h('Level {n}', { n: level })}</span><span class="mute">${h('{n} more to level {next}', { n: next - me.done, next: level + 1 })}</span></p>${wave((me.done - from) / (next - from))}</div>` : ''}${stats.length ? `<div class="stats">${stats.join('')}</div>` : ''}</div>${this.jarFor(p, theme)}</section>
+      ${me.away ? this.none('mdi:beach', h('{name} is away, so no new chores are added', { name })) : ''}
+      <div class="cols${all.length && grabs.length && theme !== 'tots' ? ' split' : ''}">
+        ${all.length || !grabs.length ? `<div class="cols">${now.length || !soon.length ? this.sec(own, now.length ? this.list(now) : this.none('mdi:party-popper', did ? h('The list is empty. Enjoy the rest of your day') : h('No chores right now'))) : ''}${soon.length ? this.sec(h('Later today'), this.list(soon)) : ''}</div>` : ''}
+        ${grabs.length ? this.sec(h('Up for grabs'), this.list(grabs, { claim: theme !== 'tots' })) : ''}
+      </div>
+      ${wait.length ? this.sec(h('Waiting for a parent’s OK'), this.list(wait, { plain: 1, approve: this.me.manage })) : ''}
+      ${later.length ? this.sec(h('Coming up'), this.list(later, { plain: 1 })) : ''}
+      ${done.length ? this.sec(h('Done today'), this.list(done, { plain: 1 })) : ''}`;
+  }
+  everyone() {
+    const people = this.earners.filter((p) => this.mine(p).length || this.waiting(p).length || this.finished(p).length || this.person(p).role === 'member'), grabs = this.grabs().filter((x) => this.phase(x) !== 'ahead'), left = this.d.tasks.filter((x) => x.status === 'open' && this.phase(x) !== 'ahead').length;
+    return `${this.top('today', true)}<h1>${left ? esc(tn(left, '{n} chore left at home', '{n} chores left at home')) : h('The house is done for today')}</h1>
+      ${grabs.length ? this.sec(h('Up for grabs'), this.list(grabs), '', 'spread') : ''}
+      <div class="people">${people.map((p) => { const n = this.now(p), did = this.waiting(p).length + this.finished(p).length; return `<section class="sec" data-key="${p}"><button class="row" style="background:none;padding:0" data-do="go" data-path="${this.to('today', p)}">${this.av(p, 60, n.length + did ? did / (n.length + did) : 0)}<span class="grow"><b style="font-size:20px">${esc(this.first(p))}</b><span class="mute">${n.length ? h('{n} left', { n: n.length }) : did ? h('All done') : h('Free today')}</span></span></button>${n.length ? this.list(n) : ''}</section>`; }).join('')}</div>`;
+  }
+
+  // ── bank ───────────────────────────────────────────────────────────────
+  entry(r) {
+    const text = { payout: t('Paid out'), exchange: t('{coins} exchanged', { coins: this.d.settings.coins }), statement: t('{month} paid', { month: r.kind === 'statement' ? this.Month(r.text) : '' }), undo: t('{title} undone', { title: r.text }) }[r.kind];
+    return text || r.text || (r.amount > 0 ? t('Bonus') : t('Deduction'));
+  }
+  bank(theme) {
+    const p = this.focus || this.earners.find((x) => this.person(x).role === 'member') || this.earners[0], me = this.person(p), own = p === this.me.person, name = this.first(p), s = this.d.settings;
+    const now = asDate(this.d.today), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1, month = this.month(this.d.today.slice(0, 7));
+    const due = this.d.statements.filter((x) => x.person === p && !x.paid && x.money > 0), goal = me.goal, have = goal && me[goal.unit];
+    const rows = this.d.ledger.filter((r) => r.person === p).slice(-60).reverse(), groups = [];
+    rows.forEach((r) => { const d = r.at.slice(0, 10); if (groups.at(-1)?.[0] !== d) groups.push([d, []]); groups.at(-1)[1].push(r); });
+    const KIND = { bonus: 'mdi:gift', deduct: 'mdi:minus-circle', payout: 'mdi:cash-fast', statement: 'mdi:cash-check', exchange: 'mdi:swap-horizontal', undo: 'mdi:undo-variant' };
+    const gifts = this.d.claims.filter((c) => c.person === p && !c.given);
+    return `${this.top('bank')}
+      <section class="vault">${this.jarFor(p, theme)}<div style="display:grid;gap:24px">
+        <h1>${own ? h('Your bank') : h('{whose} bank', { whose: of(name) })}</h1>
+        <div class="sums"><div class="sum"><span class="big">${this.amt(me.money, 'money', 'money' + p)}</span><span class="mute">${h('in the bank')}</span></div>
+        <div class="sum"><span class="big">${this.amt(me.coins, 'coins', 'coins' + p)}</span><span class="mute">${esc(s.coins)}</span></div></div>
+        <p class="mute">${esc(tn(me.month_chores, '{n} chore so far in {month}.', '{n} chores so far in {month}.', { month }))} ${days > 1 ? h('The month is added up in {n} days.', { n: days }) : h('The month is added up tonight.')}</p>
+        ${due.map((x) => `<div class="box pay" data-key="${x.id}"><span class="grow"><b>${esc(this.Month(x.month))}</b><br><span class="mute">${esc(tn(x.chores, '{n} chore, ready to be paid', '{n} chores, ready to be paid'))}</span></span><strong style="font-size:22px">${this.amt(Math.min(x.money, Math.max(0, me.money)), 'money')}</strong>${this.me.manage ? `<button class="btn fill" data-do="pay" data-id="${x.id}">${h('Mark as paid')}</button>` : ''}</div>`).join('')}
+        <div class="acts">${this.me.manage ? `<button class="btn fill" data-do="bonus" data-p="${p}">${h('Add or take out')}</button><button class="btn" data-do="payout" data-p="${p}"${me.money > 0 ? '' : ' disabled'}>${h('Pay out')}</button>` : ''}${s.coin_rate > 0 && this.can(p) ? `<button class="btn" data-do="swap" data-p="${p}"${me.coins > 0 ? '' : ' disabled'}>${h('Exchange coins')}</button>` : ''}</div>
+      </div></section>
+      ${this.sec(own ? h('Saving for') : h('{name} is saving for', { name }), goal ? `<div class="box" style="display:grid;gap:12px"><div style="display:flex;justify-content:space-between;gap:16px;align-items:baseline"><b style="font-size:20px">${esc(goal.title)}</b><span class="mute">${this.amt(goal.amount, goal.unit)}</span></div>${wave(have / goal.amount)}<span class="mute">${have >= goal.amount ? h('You can afford it!') : h('{amount} to go', { amount: this.say(goal.amount - have, goal.unit) })}</span></div>`
+        : this.can(p) ? `<button class="empty clip" style="width:100%" data-do="aim" data-p="${p}">${icon('mdi:flag-plus-outline')}<span>${h('Choose something to save for')}</span></button>` : this.none('mdi:flag-outline', h('No goal yet')), goal && this.can(p) ? `<button class="btn bare" data-do="aim" data-p="${p}">${h('Change')}</button>` : '')}
+      ${this.d.rewards.length ? this.sec(h('Reward shop'), `<div class="shop">${this.d.rewards.map((r) => `<button class="tile" data-key="${r.id}" data-do="buy" data-id="${r.id}" data-p="${p}"${me.coins >= r.cost && this.can(p) ? '' : ' disabled'}><span class="pic">${CLOVER}${icon(r.icon)}</span><span>${esc(r.title)}<br><span class="mute">${this.amt(r.cost, 'coins')}</span></span></button>`).join('')}</div>
+        ${gifts.length ? `<div class="list" style="margin-top:8px">${gifts.map((c) => `<div class="row" data-key="${c.id}">${icon(c.icon)}<span class="grow"><b>${esc(c.title)}</b><span class="mute">${h('Waiting for a parent to hand it over')}</span></span></div>`).join('')}</div>` : ''}`) : ''}
+      ${this.sec(h('History'), groups.length ? groups.map(([d, list]) => `<div class="sec" data-key="h${d}"><span class="mute small" style="padding:4px">${esc(this.day(d))}</span><div class="list">${list.map((r) => `<div class="row" data-key="l${r.id}">${icon(r.icon || KIND[r.kind] || 'mdi:check')}<span class="grow"><b>${esc(this.entry(r))}</b></span><span class="${r.amount < 0 ? 'minus' : ''}" style="font-weight:600">${r.amount > 0 ? '+' : ''}${this.amt(r.amount, r.unit)}</span></div>`).join('')}</div></div>`).join('') : this.none('mdi:piggy-bank-outline', h('The first finished chore shows up here')))}`;
+  }
+
+  // ── family ─────────────────────────────────────────────────────────────
+  family() {
+    const boss = this.me.manage, wait = this.waiting(), gifts = this.d.claims.filter((c) => !c.given), due = this.d.statements.filter((x) => !x.paid && (x.money > 0 || x.coins > 0) && this.person(x.person)), months = [...new Set(due.map((x) => x.month))];
+    const ranked = [...this.earners].sort((a, b) => this.person(b).month_chores - this.person(a).month_chores), top = Math.max(1, ...ranked.map((p) => this.person(p).month_chores));
+    return `${this.top('', 0, boss && wait.length ? h('{n} to approve', { n: wait.length }) : h('The family'))}
+      ${boss && wait.length ? `<section class="sec" data-key="s-wait">${this.list(wait, { plain: 1, approve: 1, who: 1 })}${wait.length > 1 ? `<div style="margin-top:8px"><button class="btn tone" data-do="approveAll">${icon('mdi:check-all')}${h('Approve all')}</button></div>` : ''}</section>` : ''}
+      ${boss && gifts.length ? this.sec(h('Rewards to hand over'), `<div class="list">${gifts.map((c) => `<div class="row" data-key="${c.id}">${icon(c.icon)}<span class="grow"><b>${esc(c.title)}</b><span class="mute">${esc(this.first(c.person))}</span></span><button class="btn tone" data-do="give" data-id="${c.id}">${h('Given')}</button></div>`).join('')}</div>`) : ''}
+      ${boss ? months.map((m) => { const rows = due.filter((x) => x.month === m); return this.sec(h('{month} is ready to pay', { month: this.Month(m) }), `<div class="list">${rows.map((x) => `<div class="row pay" data-key="${x.id}">${this.av(x.person, 44)}<span class="grow"><b>${esc(this.first(x.person))}</b><span class="mute">${esc(tn(x.chores, '{n} chore', '{n} chores'))}${x.coins ? ', ' + h('earned {coins}', { coins: this.say(x.coins, 'coins') }) : ''}</span></span><strong>${this.amt(x.money, 'money')}</strong><button class="btn fill" data-do="pay" data-id="${x.id}">${x.money > 0 ? h('Mark as paid') : h('Got it')}</button></div>`).join('')}</div>`, `<strong>${this.amt(rows.reduce((a, x) => a + x.money, 0), 'money')}</strong>`); }).join('') : ''}
+      ${this.sec(h('This month'), `<div class="list">${ranked.map((p) => { const x = this.person(p), all = x.left + x.done_today; return `<button class="row" data-key="${p}" ${this.free ? `data-do="go" data-path="${this.to('today', p)}"` : 'data-do=""'}>${this.av(p, 56, all ? x.done_today / all : 0)}<span class="grow" style="display:grid;gap:6px"><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${esc(this.first(p))}</b>${x.streak > 1 ? `<span style="display:inline-flex;align-items:center;gap:2px;color:var(--acc)">${icon('mdi:fire', 'flame')}${x.streak}</span>` : ''}${x.away ? `<span class="mute">${h('Away')}</span>` : ''}</span>${wave(x.month_chores / top)}</span><span class="right" style="min-width:64px"><b style="font-size:22px">${x.month_chores}</b><span class="mute small">${x.month_chores === 1 ? h('chore') : h('chores')}</span></span></button>`; }).join('')}</div>`)}`;
+  }
+
+  // ── manage ─────────────────────────────────────────────────────────────
+  plan(c) {
+    const all = listed(c.people.map((p) => this.first(p)));
+    const who = c.assign === 'open' ? (all ? t('Open to {names}', { names: all }) : t('Anyone')) : c.assign === 'rotate' ? t('{names} take turns', { names: all }) : c.assign === 'each' ? t('{names}, one each', { names: all }) : all;
+    const when = c.repeat === 'weekly' ? (c.days.length === 7 ? t('every day') : c.days.join() === '0,1,2,3,4' ? t('every weekday') : listed(c.days.map((d) => weekday(d, 'short')))) : c.repeat === 'monthly' ? t('on day {n} of the month', { n: c.month_day }) : c.repeat === 'interval' ? t('every {n} days', { n: c.every }) : c.repeat === 'daily' ? t('every day') : c.due ? this.day(c.due) : t('once');
+    return [who, when, ...(c.time_from || c.time_to ? [this.slotText(c.time_from, c.time_to)] : [])].join(', ');
+  }
+  manage() {
+    const { chores, rewards, settings: s } = this.d, add = (act) => `<button class="btn bare" data-do="${act}">${h('Add')}</button>`;
+    return `${this.top('', 0, h('Manage'))}<div class="cols split">
+      ${this.sec(h('Chores'), chores.length ? `<div class="list">${chores.map((c) => `<button class="row" data-key="${c.id}" data-do="editChore" data-id="${c.id}"><span class="pic">${COOKIE}${icon(c.icon)}</span><span class="grow"><b>${esc(c.title)}</b><span class="mute">${esc(this.plan(c))}</span></span>${c.value ? `<strong>${this.amt(c.value, c.unit)}</strong>` : ''}</button>`).join('')}</div>` : `<button class="empty clip" style="width:100%" data-do="newChore">${icon('mdi:plus')}<span>${h('Add your first chore')}</span></button>`)}
+      <div class="cols">
+      ${this.sec(h('People'), `<div class="list">${Object.keys(this.d.people).map((p) => `<button class="row" data-key="${p}" data-do="editPerson" data-p="${p}">${this.av(p, 44)}<span class="grow"><b>${esc(this.name(p))}</b><span class="mute">${h(ROLES[this.person(p).role])}, ${h('look: {look}', { look: t(THEMES[this.person(p).theme]).toLowerCase() })}${this.person(p).away ? ', ' + h('Away').toLowerCase() : ''}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`, add('addPerson'))}
+      ${this.sec(h('Reward shop'), rewards.length ? `<div class="list">${rewards.map((r) => `<button class="row" data-key="${r.id}" data-do="editReward" data-id="${r.id}">${icon(r.icon)}<span class="grow"><b>${esc(r.title)}</b></span><strong>${this.amt(r.cost, 'coins')}</strong></button>`).join('')}</div>` : this.none('mdi:gift-outline', h('Add something to spend {coins} on, like a movie night', { coins: s.coins })), add('newReward'))}
+      ${this.sec(h('Languages'), `<div class="list">${[...new Set(['da', ...Object.keys(this.d.languages)])].map((l) => `<button class="row" data-key="l-${l}" data-do="go" data-path="/skilling/translate/${l}">${icon('mdi:translate')}<span class="grow"><b>${esc(this.tongue(l))}</b><span class="mute">${LANGS.includes(l) ? h('Included') + (this.d.languages[l] ? ', ' + esc(tn(this.d.languages[l], '{n} text of your own', '{n} texts of your own')) : '') : esc(tn(this.d.languages[l], '{n} text translated', '{n} texts translated'))}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`, add('addLanguage'))}
+      ${this.sec(h('Settings'), `<button class="row" data-do="settings" style="border-radius:var(--r)">${icon('mdi:cog-outline')}<span class="grow"><b>${h('Currency, approval and reminder')}</b><span class="mute">${h('{money} and {coins}', { money: s.money, coins: s.coins })}${s.reminder ? ', ' + h('reminder at {time}', { time: s.reminder }) : ''}</span></span>${icon('mdi:chevron-right')}</button>`)}</div></div>`;
+  }
+
+  // ── translate ──────────────────────────────────────────────────────────
+  tongue(l) { const n = this._hass.translationMetadata?.translations?.[l]?.nativeName || new Intl.DisplayNames([LANG], { type: 'language' }).of(l) || l; return n[0].toUpperCase() + n.slice(1); }
+  do_addLanguage() { this.open({ type: 'language', find: '' }); }
+  sheetLanguage(s) {
+    const have = new Set(['en', ...LANGS, ...Object.keys(this.d.languages)]), all = [...new Set(Object.keys(this._hass.translationMetadata?.translations || { de: 1, sv: 1, nb: 1, fr: 1, es: 1, nl: 1, pl: 1, fi: 1, it: 1 }).map((l) => l.toLowerCase().split('-')[0]))].filter((l) => !have.has(l) && /^[a-z]{2,3}$/.test(l));
+    const list = all.map((l) => [l, this.tongue(l)]).filter(([l, n]) => (n + l).toLowerCase().includes(s.find.toLowerCase())).sort((a, b) => a[1].localeCompare(b[1]));
+    return [t('Translate into'), `${this.field('find', h('Find a language'), 'data-live="1"')}<div class="chips">${list.map(([l, n]) => `<button class="chip" data-do="go" data-path="/skilling/translate/${l}" data-key="${l}">${esc(n)}</button>`).join('')}</div>`, `<button class="btn bare" data-do="close">${h('Cancel')}</button>`];
+  }
+  async loadWords(l) {
+    this._trBusy = l;
+    const r = await this._hass.connection.sendMessagePromise({ type: 'skilling/words', language: l, all: true }).catch((e) => ({ error: e.message }));
+    this._trBusy = null;
+    if (this.view !== 'translate' || this.parts[1] !== l) return;
+    if (r.error) return this.snack(r.error);
+    this._tr = { l, ...r, find: '', only: true, todo: null };
+    this.sieve(); this.draw();
+  }
+  // which texts to list is decided when a filter changes, so nothing jumps away while writing
+  sieve() { const x = this._tr, f = x.find.toLowerCase(); x.todo = x.texts.filter((k) => (!x.only || !(x.words[k] || x.built_in[k])) && (!f || (k + ' ' + (x.words[k] || x.built_in[k] || '')).toLowerCase().includes(f))); if (x.only && !f && !x.todo.length) { x.only = false; x.todo = x.texts; } }
+  translate() {
+    const l = this.parts[1], x = this._tr?.l === l ? this._tr : null, back = `<button class="ib" data-do="go" data-path="/skilling/manage" aria-label="${h('Back')}">${icon('mdi:arrow-left')}</button>`;
+    if (!l) return this.manage();
+    if (!x) { this._tr = null; if (this._trBusy !== l) this.loadWords(l); return `<div class="top">${back}<h1 class="grow">${esc(this.tongue(l))}</h1></div>`; }
+    const done = x.texts.filter((k) => x.words[k] || x.built_in[k]).length;
+    return `<div class="top">${back}<h1 class="grow">${esc(this.tongue(l))}</h1></div>
+      <div style="display:grid;gap:12px;max-width:560px">${wave(done / x.texts.length)}<p class="mute">${h('{done} of {all} texts. What you write is saved as you go, and everyone who uses Home Assistant in this language sees it. Leave a text empty to use English or the included one. Words in {braces} are filled in, so keep them.', { done, all: x.texts.length, braces: '{braces}' })}</p></div>
+      <div class="acts"><button class="btn" data-do="copyWords">${icon('mdi:content-copy')}${h('Copy all')}</button><button class="btn" data-do="pasteWords">${icon('mdi:content-paste')}${h('Paste')}</button><button class="btn" data-do="shareWords">${icon('mdi:share-variant')}${h('Share with others')}</button></div>
+      <section class="sec"><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"><input class="in" type="search" style="flex:1 1 200px" data-find="1" value="${esc(x.find)}" placeholder="${h('Search')}" aria-label="${h('Search')}">${[[true, 'Missing'], [false, 'All']].map(([v, n]) => `<button class="chip" data-do="only" data-v="${v}" aria-pressed="${x.only === v}">${h(n)}</button>`).join('')}</div>
+      ${x.todo.length ? `<div class="list words">${x.todo.slice(0, x.more || 60).map((k) => `<label class="task f" data-key="w${esc(k)}" style="align-items:stretch"><span class="${x.bad === k ? 'late' : ''}">${esc(k)}</span><textarea class="in" rows="1" data-word="${esc(k)}" lang="${l}" placeholder="${esc(x.built_in[k] || '')}">${esc(x.words[k] || '')}</textarea></label>`).join('')}</div>${x.todo.length > (x.more || 60) ? `<div style="margin-top:8px"><button class="btn" data-do="moreWords">${h('Show more')}</button></div>` : ''}` : this.none('mdi:magnify', h('No texts like that'))}</section>`;
+  }
+  do_only(x) { this._tr.only = x.v === 'true'; this._tr.more = 60; this.sieve(); this.draw(); }
+  do_moreWords() { this._tr.more = (this._tr.more || 60) + 100; this.draw(); }
+  find(v) { this._tr.find = v; this._tr.more = 60; this.sieve(); this.draw(); }
+  async word(k, v) {
+    const x = this._tr;
+    if ((x.words[k] || '') === v.trim()) return;
+    const ok = await this.run('words', { language: x.l, words: { [k]: v } });
+    x.bad = ok ? null : k;
+    if (ok) { if (v.trim()) x.words[k] = v.trim(); else delete x.words[k]; }
+    this.draw();
+  }
+  get wordFile() { const x = this._tr; return JSON.stringify(Object.fromEntries(x.texts.map((k) => [k, x.words[k] || x.built_in[k] || ''])), null, 2); }
+  async do_copyWords() { const ok = await copy(this.wordFile); this.snack(ok ? t('Copied. Paste it into a file or a message') : t('That didn’t work. Try again')); return ok; }
+  async do_shareWords() { if (await this.do_copyWords()) window.open(`https://github.com/TheRealBatBro/HA-Skilling/issues/new?title=${encodeURIComponent('Translation: ' + this._tr.l)}&body=${encodeURIComponent('Paste the copied translation here:\n\n```json\n\n```')}`, '_blank', 'noopener'); }
+  do_pasteWords() { this.open({ type: 'paste', text: '' }); }
+  sheetPaste(s) { return [t('Paste a translation'), `<textarea class="in" data-bind="text" rows="8" placeholder='{"Today": "…"}'>${esc(s.text)}</textarea>`, this.foot('savePaste', h('Use it'))]; }
+  async do_savePaste() {
+    const x = this._tr, s = this._sheet; let got;
+    try { got = JSON.parse(s.text); } catch { got = null; }
+    const words = Object.fromEntries(Object.entries(got && typeof got === 'object' ? got : {}).filter(([k, v]) => x.texts.includes(k) && typeof v === 'string' && v.trim() && v !== x.built_in[k]));
+    const n = Object.keys(words).length;
+    if (!n) { s.error = t('There are no translations in that text'); return this.draw(); }
+    await this.keep('words', { language: x.l, words }, tn(n, '{n} text added', '{n} texts added'));
+    if (!this._sheet) { Object.assign(x.words, words); this.sieve(); this.draw(); }
+  }
+
+  // ── first time ─────────────────────────────────────────────────────────
+  setup() {
+    if (!this.me.manage) return `<main><div class="wrap"><div class="top">${this.menu()}</div>${this.none('mdi:account-supervisor', h('A parent needs to set this up first'))}</div></main>`;
+    const all = Object.keys(this._hass.states).filter((e) => e.startsWith('person.')), pick = this._pick ||= {};
+    all.forEach((p) => { pick[p] ||= { role: p === this.me.person ? 'parent' : '', theme: 'adult' }; });
+    return `<main><div class="wrap" style="max-width:760px"><div class="top">${this.menu()}</div><h1>${h('Who’s in the family?')}</h1><p class="mute">${h('Parents add chores, approve them and pay out. A shared screen, like a tablet on the wall, can tick off chores for anyone.')}</p>
+      ${all.length ? `<div class="list">${all.map((p) => `<div class="row" data-key="${p}" style="flex-wrap:wrap;padding:16px">${this.av(p, 52)}<b class="grow" style="font-size:20px;min-width:120px">${esc(this.name(p))}</b><div class="chips">${Object.entries({ '': 'Not included', ...ROLES }).map(([k, n]) => `<button class="chip" data-do="role" data-p="${p}" data-v="${k}" aria-pressed="${pick[p].role === k}">${h(n)}</button>`).join('')}</div>${pick[p].role ? `<div class="chips" style="width:100%">${Object.entries(THEMES).map(([k, n]) => `<button class="chip" data-do="roleLook" data-p="${p}" data-v="${k}" aria-pressed="${pick[p].theme === k}">${h(n)}</button>`).join('')}</div>` : ''}</div>`).join('')}</div>` : this.none('mdi:account-plus', h('Home Assistant has no people yet. Add them under Settings, People'))}
+      <div><button class="btn fill" data-do="begin"${Object.values(pick).some((x) => x.role === 'parent') ? '' : ' disabled'}>${h('Start with these')}</button></div></div></main>`;
+  }
+  do_role(x) { this._pick[x.p] = { role: x.v, theme: { member: 'kids', tablet: 'clean' }[x.v] || 'adult' }; this.draw(); }
+  do_roleLook(x) { this._pick[x.p].theme = x.v; this.draw(); }
+  do_begin() { this.run('setup', { people: Object.entries(this._pick).filter(([, x]) => x.role).map(([person, x]) => ({ person, ...x })) }).then((ok) => ok && go('/skilling/manage')); }
+
+  // ── sheets ─────────────────────────────────────────────────────────────
+  chip(k, v, label, on, act = 'set', more = '', cls = '') { return `<button type="button" class="chip ${cls}" data-do="${act}" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" ${more}>${label}</button>`; }
+  sw(k, label) { return `<button class="sw" role="switch" aria-checked="${!!this._sheet[k]}" data-do="toggle" data-k="${k}"><span class="grow">${label}</span><i></i></button>`; }
+  field(k, label, attrs = '') { return `<label class="f"><span>${label}</span><input class="in" data-bind="${k}" value="${esc(this._sheet[k])}" ${attrs}></label>`; }
+  units(s) { return `<div class="f"><span>${h('Paid in')}</span><div class="chips">${['coins', 'money'].map((u) => this.chip('unit', u, `<span class="amt ${u}"><i></i></span>${esc(this.d.settings[u])}`, s.unit === u)).join('')}</div></div>`; }
+  sure(s, what) { return `<button class="btn danger" data-do="${s.sure ? what : 'ask'}">${s.sure ? h('Delete for good') : h('Delete')}</button>`; }
+  foot(act, label, first = '') { return `${first}<button class="btn bare" data-do="close">${h('Cancel')}</button><button class="btn fill" data-do="${act}">${label}</button>`; }
+  do_ask() { this._sheet.sure = true; this.draw(); }
+
+  do_newChore() { this.open({ type: 'chore', title: '', note: '', icon: 'mdi:broom', value: '10', unit: 'coins', assign: 'open', people: [], repeat: 'once', days: [], month_day: 1, every: 2, due: '', time_from: '', time_to: '', approve: this.d.settings.approve }); }
+  do_editChore(x) { const c = this.d.chores.find((y) => y.id === x.id); if (c) this.open({ ...c, type: 'chore', value: String(c.value), due: c.due || '', people: [...c.people], days: [...c.days], own: !!(c.time_from || c.time_to) && !SLOTS.some(([, a, b]) => a === c.time_from && b === c.time_to) }); }
+  do_idea(x) { const other = x.v === 'Something else'; Object.assign(this._sheet, { title: other ? '' : t(x.v), icon: x.i, named: true }); this.draw(); if (other) this.shadowRoot.querySelector('[data-bind=title]')?.focus(); }
+  do_slot(x) { const [, a, b] = SLOTS[x.v]; Object.assign(this._sheet, { time_from: a, time_to: b, own: false }); this.draw(); }
+  do_ownSlot() { const s = this._sheet; s.own = true; if (!s.time_from && !s.time_to) Object.assign(s, { time_from: '07:00', time_to: '08:00' }); this.draw(); }
+  sheetChore(s) {
+    if (!s.id && !s.named) return [t('Add a chore'), `<div class="chips">${IDEAS.map(([n, i]) => `<button class="chip" data-do="idea" data-v="${esc(n)}" data-i="mdi:${i}">${icon('mdi:' + i)}${h(n)}</button>`).join('')}</div>`, `<button class="btn bare" data-do="close">${h('Cancel')}</button>`];
+    const icons = [...new Set([s.icon, ...IDEAS.map(([, i]) => 'mdi:' + i)])];
+    return [s.id ? t('Change chore') : t('Add a chore'), `
+      ${this.field('title', h('Name'), `maxlength="120" placeholder="${h('What needs doing?')}"`)}
+      <div class="f"><span>${h('Picture')}</span><div class="who">${icons.map((i) => this.chip('icon', i, icon(i), s.icon === i, 'set', `aria-label="${i.slice(4)}" style="padding:0;border-radius:16px"`, 'sq')).join('')}</div></div>
+      <div class="two">${this.field('value', h('Worth'), 'type="number" inputmode="decimal" min="0" step="any"')}${this.units(s)}</div>
+      <div class="f"><span>${h('Who does it?')}</span><div class="chips">${Object.entries(ASSIGNS).map(([k, n]) => this.chip('assign', k, h(n), s.assign === k)).join('')}</div></div>
+      <div class="f"><span>${s.assign === 'open' ? h('Only for some? Choose who may take it') : h('Choose who')}</span><div class="chips">${this.earners.map((p) => this.chip('people', p, this.av(p, 32) + esc(this.first(p)), s.people.includes(p), s.assign === 'person' ? 'one' : 'pick')).join('')}</div></div>
+      <div class="f"><span>${h('How often?')}</span><div class="chips">${Object.entries(REPEATS).map(([k, n]) => this.chip('repeat', k, h(n), s.repeat === k)).join('')}</div></div>
+      ${s.repeat === 'weekly' ? `<div class="chips">${[0, 1, 2, 3, 4, 5, 6].map((i) => this.chip('days', i, esc(weekday(i, 'short')), s.days.includes(i), 'pick', `data-n="1" aria-label="${esc(weekday(i, 'long'))}"`)).join('')}</div>` : ''}
+      ${s.repeat === 'monthly' ? this.field('month_day', h('Day of the month'), 'type="number" min="1" max="31" inputmode="numeric"') : ''}
+      ${s.repeat === 'interval' ? this.field('every', h('Days between'), 'type="number" min="1" max="365" inputmode="numeric"') : ''}
+      ${s.repeat === 'once' ? this.field('due', h('Do it by (you can leave this empty)'), 'type="date"') : ''}
+      <div class="f"><span>${h('What time of day?')}</span><div class="chips">${SLOTS.map(([n, a, b, i], k) => this.chip('slot', k, icon(i) + h(n), !s.own && s.time_from === a && s.time_to === b, 'slot')).join('')}${this.chip('slot', 'own', icon('mdi:clock-edit-outline') + h('Choose times'), s.own, 'ownSlot')}</div></div>
+      ${s.time_from || s.time_to || s.own ? `<div class="two">${this.field('time_from', h('From'), 'type="time" data-live="1"')}${this.field('time_to', h('Before'), 'type="time" data-live="1"')}</div>` : ''}
+      <label class="f"><span>${h('Note')}</span><textarea class="in" data-bind="note" maxlength="500" placeholder="${h('Anything they should know')}">${esc(s.note)}</textarea></label>
+      ${this.sw('approve', h('A parent approves it before it’s paid'))}`,
+      this.foot('saveChore', s.id ? h('Save changes') : h('Add chore'), s.id ? this.sure(s, 'dropChore') : '')];
+  }
+  do_one(x) { this._sheet[x.k] = [x.v]; this.draw(); }
+  do_saveChore() {
+    const s = this._sheet, { title, note, icon: i, unit, assign, people, repeat, days, approve } = s;
+    this.keep('save_chore', { ...(s.id && { id: s.id }), title, note, icon: i, unit, assign, people, repeat, days, approve, value: Number(s.value) || 0, month_day: Number(s.month_day) || 1, every: Number(s.every) || 1, due: repeat === 'once' && s.due ? s.due : null, time_from: (s.time_from || '').slice(0, 5), time_to: (s.time_to || '').slice(0, 5) }, s.id ? t('Changes saved') : t('Chore added'));
+  }
+  do_dropChore() { this.keep('delete_chore', { id: this._sheet.id }, t('Chore deleted')); }
+
+  do_newReward() { this.open({ type: 'reward', title: '', cost: '50', icon: 'mdi:gift' }); }
+  do_editReward(x) { const r = this.d.rewards.find((y) => y.id === x.id); this.open({ ...r, cost: String(r.cost), type: 'reward' }); }
+  sheetReward(s) {
+    return [s.id ? t('Change reward') : t('Add a reward'), `${this.field('title', h('Name'), `maxlength="120" placeholder="${h('Choose the movie on Friday')}"`)}${this.field('cost', h('Price in {coins}', { coins: this.d.settings.coins }), 'type="number" min="1" step="any" inputmode="decimal"')}
+      <div class="f"><span>${h('Picture')}</span><div class="chips">${GIFTS.map((g) => this.chip('icon', 'mdi:' + g, icon('mdi:' + g), s.icon === 'mdi:' + g, 'set', `aria-label="${g}"`, 'sq')).join('')}</div></div>`,
+      this.foot('saveReward', s.id ? h('Save changes') : h('Add reward'), s.id ? this.sure(s, 'dropReward') : '')];
+  }
+  do_saveReward() { const s = this._sheet; this.keep('save_reward', { ...(s.id && { id: s.id }), title: s.title, cost: Number(s.cost) || 0, icon: s.icon }, s.id ? t('Changes saved') : t('Reward added')); }
+  do_dropReward() { this.keep('delete_reward', { id: this._sheet.id }, t('Reward deleted')); }
+  do_buy(x) { this.open({ type: 'buy', id: x.id, person: x.p }); }
+  sheetBuy(s) {
+    const r = this.d.rewards.find((y) => y.id === s.id);
+    if (!r) return [t('That reward is gone'), '', `<button class="btn bare" data-do="close">${h('Close')}</button>`];
+    const have = this.person(s.person).coins;
+    return [t('Get {title}?', { title: r.title }), `<p>${h('It costs {cost}. {name} has {have}, and will have {left} left.', { cost: this.say(r.cost, 'coins'), name: this.first(s.person), have: this.num(have), left: this.num(have - r.cost) })}</p>`, this.foot('bought', h('Get it'))];
+  }
+  async do_bought() { const r = this.d.rewards.find((y) => y.id === this._sheet.id); await this.keep('redeem', { person: this._sheet.person, reward: this._sheet.id }, t('It’s yours! A parent will hand it over')); if (!this._sheet && r) this.cheer(r.title, icon(r.icon)); }
+  do_give(x) { this.run('give', { id: x.id }, t('Marked as given')); }
+
+  do_editPerson(x) { const p = this.person(x.p); this.open({ type: 'person', person: x.p, role: p.role, theme: p.theme, notify: p.notify, away: p.away, parents: [...p.parents] }); }
+  do_addPerson() { this.open({ type: 'person', person: '', role: 'member', theme: 'kids', notify: '', away: false, parents: [] }); }
+  sheetPerson(s) {
+    const known = this.person(s.person), rest = Object.keys(this._hass.states).filter((e) => e.startsWith('person.') && !this.person(e)), parents = this.earners.filter((p) => this.person(p).role === 'parent');
+    if (!known && !rest.length) return [t('Add a person'), `<p>${h('Everyone from Home Assistant is already here. New people are added in Home Assistant, under Settings, People.')}</p>`, `<button class="btn bare" data-do="close">${h('Close')}</button>`];
+    return [known ? this.name(s.person) : t('Add a person'), `
+      ${known ? '' : `<div class="f"><span>${h('Who?')}</span><div class="chips">${rest.map((p) => this.chip('person', p, this.av(p, 32) + esc(this.name(p)), s.person === p)).join('')}</div></div>`}
+      <div class="f"><span>${h('Role')}</span><div class="chips">${Object.entries(ROLES).map(([k, n]) => this.chip('role', k, h(n), s.role === k)).join('')}</div></div>
+      <div class="f"><span>${h('Look')}</span><div class="chips">${Object.entries(THEMES).map(([k, n]) => this.chip('theme', k, h(n), s.theme === k)).join('')}</div></div>
+      ${s.role === 'member' && parents.length > 1 ? `<div class="f"><span>${h('Who approves and pays? Nobody chosen means every parent')}</span><div class="chips">${parents.map((p) => this.chip('parents', p, this.av(p, 32) + esc(this.first(p)), s.parents.includes(p), 'pick')).join('')}</div></div>` : ''}
+      ${s.role !== 'tablet' ? `<label class="f"><span>${h('Send notifications to')}</span><select class="in" data-bind="notify"><option value="">${h('No notifications')}</option>${[...new Set([...(this.d.notify || []), ...(s.notify ? [s.notify] : [])])].map((n) => `<option value="${esc(n)}"${n === s.notify ? ' selected' : ''}>${esc(n.replace('mobile_app_', '').replace(/_/g, ' '))}</option>`).join('')}</select></label>${s.notify && known ? `<div><button class="btn" data-do="ping">${icon('mdi:bell-ring-outline')}${s.pinged ? h('Sent. Did it arrive?') : h('Send a test')}</button></div>` : ''}${this.sw('away', h('Away: no new chores, and the streak is safe'))}` : ''}`,
+      `${known ? `<button class="btn danger" data-do="${s.sure ? 'dropPerson' : 'ask'}">${s.sure ? h('Remove, and empty the bank') : h('Remove')}</button>` : ''}<button class="btn bare" data-do="close">${h('Cancel')}</button><button class="btn fill" data-do="savePerson"${s.person ? '' : ' disabled'}>${h('Save changes')}</button>`];
+  }
+  async do_ping() { const s = this._sheet; if (await this.run('test_notify', { person: s.person, notify: s.notify })) { s.pinged = true; this.draw(); } }
+  do_savePerson() { const { person, role, theme, notify, away, parents } = this._sheet; this.keep('save_person', { person, role, theme, notify, away, parents }, t('Changes saved')); }
+  do_dropPerson() { this.keep('remove_person', { person: this._sheet.person }, t('Removed')); }
+
+  do_looks(x) { this.open({ type: 'looks', person: x.p }); }
+  sheetLooks(s) { const dark = this._hass.themes?.darkMode ? ' dark' : ''; return [t('Choose a look'), `<div class="looks">${Object.entries(THEMES).map(([k, n]) => `<button class="lookb ${k}${dark}" data-do="wear" data-v="${k}" aria-pressed="${this.person(s.person)?.theme === k}"><div><i></i><i></i><i></i></div><span style="font-size:20px">${h(n)}</span></button>`).join('')}</div>`, `<button class="btn fill" data-do="close">${h('Done')}</button>`]; }
+  do_wear(x) { this.run('theme', { person: this._sheet.person, theme: x.v }); }
+
+  do_bonus(x) { this.open({ type: 'bonus', person: x.p, sign: 'add', amount: '', unit: 'coins', text: '' }); }
+  sheetBonus(s) { const add = s.sign === 'add'; return [t('{whose} bank', { whose: of(this.first(s.person)) }), `<div class="chips">${this.chip('sign', 'add', h('Put in'), add)}${this.chip('sign', 'take', h('Take out'), !add)}</div><div class="two">${this.field('amount', h('Amount'), 'type="number" min="0" step="any" inputmode="decimal"')}${this.units(s)}</div>${this.field('text', h('What for?'), `maxlength="120" placeholder="${add ? h('Extra help with dinner') : h('Lost library book')}"`)}`, this.foot('saveBonus', add ? h('Put in') : h('Take out'))]; }
+  do_saveBonus() { const s = this._sheet, n = Number(s.amount) || 0, add = s.sign === 'add'; this.keep('adjust', { person: s.person, amount: add ? n : -n, unit: s.unit, text: s.text }, t(add ? '{value} put in' : '{value} taken out', { value: this.say(n, s.unit) })); }
+  do_payout(x) { this.open({ type: 'payout', person: x.p, amount: String(this.person(x.p).money) }); }
+  sheetPayout(s) { const name = this.first(s.person); return [t('Pay out to {name}', { name }), `<p>${h('Give {name} the money, then write down how much here.', { name })}</p>${this.field('amount', h('Amount in {money}', { money: this.d.settings.money }), 'type="number" min="0" step="any" inputmode="decimal"')}`, this.foot('savePayout', h('Paid out'))]; }
+  do_savePayout() { const s = this._sheet, n = Number(s.amount) || 0; this.keep('pay_out', { person: s.person, amount: n }, t('{value} paid out', { value: this.say(n, 'money') })); }
+  do_pay(x) { this.run('pay_statement', { id: x.id }, t('Paid and settled')); }
+  do_swap(x) { this.open({ type: 'swap', person: x.p, coins: String(this.person(x.p).coins) }); }
+  sheetSwap(s) { return [t('Exchange {coins}', { coins: this.d.settings.coins }), `${this.field('coins', h('How many?'), 'type="number" min="0" step="any" inputmode="decimal" data-live="1"')}<p class="big">${this.amt((Number(s.coins) || 0) * this.d.settings.coin_rate, 'money')}</p>`, this.foot('saveSwap', h('Exchange'))]; }
+  do_saveSwap() { const s = this._sheet; this.keep('exchange', { person: s.person, coins: Number(s.coins) || 0 }, t('Exchanged')); }
+  do_aim(x) { const g = this.person(x.p).goal; this.open({ type: 'aim', person: x.p, title: g?.title || '', amount: g ? String(g.amount) : '', unit: g?.unit || 'money', had: !!g }); }
+  sheetAim(s) { return [t('Save for something'), `${this.field('title', h('What?'), `maxlength="120" placeholder="${h('A new skateboard')}"`)}<div class="two">${this.field('amount', h('What does it cost?'), 'type="number" min="0" step="any" inputmode="decimal"')}${this.units(s)}</div>`, this.foot('saveAim', h('Save goal'), s.had ? `<button class="btn danger" data-do="dropAim">${h('Remove goal')}</button>` : '')]; }
+  do_saveAim() { const s = this._sheet, n = Number(s.amount) || 0; if (!s.title.trim() || !n) { s.error = t('Write what it is and what it costs'); return this.draw(); } this.keep('goal', { person: s.person, title: s.title, amount: n, unit: s.unit }, t('Goal saved')); }
+  do_dropAim() { this.keep('goal', { person: this._sheet.person, title: '', amount: 0, unit: 'money' }, t('Goal removed')); }
+
+  do_settings() { const s = this.d.settings; this.open({ type: 'settings', ...s, coin_rate: s.coin_rate ? String(s.coin_rate) : '' }); }
+  sheetSettings(s) {
+    return [t('Settings'), `<div class="two">${this.field('money', h('Money'), 'maxlength="12"')}${this.field('coins', h('Coins'), 'maxlength="24"')}</div>
+      ${this.field('coin_rate', h('What is one coin worth in {money}? Empty means coins stay coins', { money: s.money }), 'type="number" min="0" step="any" inputmode="decimal"')}
+      ${this.field('reminder', h('Remind everyone about chores left at (empty for never)'), 'type="time"')}
+      ${this.sw('approve', h('New chores need a parent’s approval'))}`, this.foot('saveSettings', h('Save changes'))];
+  }
+  do_saveSettings() { const s = this._sheet; this.keep('settings', { money: s.money, coins: s.coins, coin_rate: Number(s.coin_rate) || 0, reminder: s.reminder.slice(0, 5), approve: s.approve }, t('Changes saved')); }
+}
+
+// ── dashboard cards ──────────────────────────────────────────────────────
+const PERSON = { name: 'person', selector: { entity: { filter: { domain: 'person' } } } };
+const LOOK = { name: 'look', selector: { select: { mode: 'dropdown', options: Object.entries(THEMES).map(([value, label]) => ({ value, get label() { return t(label); } })) } } };
+class Card extends Base {
+  static css = `.app{border-radius:var(--r);padding:16px;overflow:hidden}.app.layer{padding:0;overflow:visible}
+.sky .bubble{animation-duration:24s}
+.in-card{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.hd{display:flex;align-items:center;gap:14px;width:100%}.hd h2{font-size:22px}.teen .hd h2{font-weight:800;letter-spacing:-.03em;font-size:26px}.tots .hd h2{font-size:28px}
+.box,.empty{padding:16px}
+`;
+  static getConfigForm() { return { schema: this.form, computeLabel: (s) => ({ person: t('Person (empty: whoever is looking)'), look: t('Look (empty: the person’s own)'), show_open: t('Also show chores up for grabs') })[s.name] }; }
+  static getStubConfig() { return {}; }
+  static form = [PERSON, LOOK];
+  setConfig(c) { this._config = c || {}; this.draw(); }
+  getCardSize() { return 5; }
+  getGridOptions() { return { columns: 12, min_columns: 6 }; }
+  get focus() { const p = this._config?.person; return p && this.person(p) ? p : super.focus; }
+  theme() { return this._config.look || this.person(this.focus || this.me.person)?.theme || 'adult'; }
+  html(theme) {
+    if (!Object.keys(this.d.people).length) return `<button class="empty clip" style="width:100%" data-do="go" data-path="/skilling">${icon('mdi:account-group')}<span>${h('Choose who’s in the family to get started')}</span></button>`;
+    return `<div class="in-card">${this.body(theme)}</div>`;
+  }
+  // a card about one person needs one
+  whose() { return this.focus || this.earners.find((p) => this.person(p).role === 'member') || this.earners[0]; }
+  link(view, p) { return `/skilling/${view}${p && (this.me.manage || this.me.role === 'tablet') ? '/' + short(p) : ''}`; }
+}
+
+class TodayCard extends Card {
+  static form = [PERSON, LOOK, { name: 'show_open', default: true, selector: { boolean: {} } }];
+  body() {
+    const p = this.whose(), all = this.now(p), did = this.waiting(p).length + this.finished(p).length, grabs = this._config.show_open === false ? [] : this.grabs(p).filter((x) => this.phase(x) !== 'ahead').slice(0, 4), streak = this.person(p).streak;
+    return `<button class="hd" data-do="go" data-path="${this.link('today', p)}">${this.av(p, 60, all.length + did ? did / (all.length + did) : 0)}<span class="grow"><h2>${esc(this.first(p))}</h2><span class="mute">${all.length ? h('{n} left today', { n: all.length }) : did ? h('All done for today') : h('Nothing to do today')}</span></span>${streak > 1 ? `<span class="stat" style="background:none;padding:0">${icon('mdi:fire', 'flame')}${streak}</span>` : ''}</button>
+      ${all.length ? this.list(all) : ''}${grabs.length ? `<section class="sec"><header><h2>${h('Up for grabs')}</h2></header>${this.list(grabs)}</section>` : ''}${!all.length && !grabs.length ? `<div class="empty">${icon('mdi:party-popper')}<span>${h('The list is empty')}</span></div>` : ''}`;
+  }
+}
+class BankCard extends Card {
+  static css = Card.css + `
+.bk{display:grid;grid-template-columns:clamp(96px,36cqi,190px) minmax(0,1fr);gap:20px;align-items:center}.clean .bk{grid-template-columns:minmax(0,1fr)}
+.bk>div{display:grid;gap:8px;min-width:0}`;
+  body(theme) {
+    const p = this.whose(), me = this.person(p), g = me.goal, now = asDate(this.d.today), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+    return `<div class="bk">${theme === 'clean' ? '' : `<button class="jarbtn" data-do="go" data-path="${this.link('bank', p)}" aria-label="${h('Open the bank')}">${this.jar(p, theme)}</button>`}<div><h2>${esc(this.first(p))}</h2>
+      <span class="big">${this.amt(me.money, 'money', 'money' + p)}</span><span style="font-size:22px;font-weight:600">${this.amt(me.coins, 'coins', 'coins' + p)}</span>
+      <span class="mute small">${esc(tn(days, 'Added up tonight', 'Added up in {n} days'))}</span></div></div>
+      ${g ? `<div><div style="display:flex;justify-content:space-between;gap:12px;font-weight:600;margin-bottom:6px"><span>${esc(g.title)}</span><span class="mute">${Math.min(100, Math.floor(Math.max(0, me[g.unit]) / g.amount * 100))} %</span></div>${wave(me[g.unit] / g.amount)}</div>` : ''}`;
+  }
+}
+class OpenCard extends Card {
+  static form = [LOOK];
+  static css = Card.css + `
+.reel{display:flex!important;gap:10px!important;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:0 16px;scroll-padding:16px}.reel::-webkit-scrollbar{display:none}
+.reel .task{flex:0 0 min(210px,72cqi);scroll-snap-align:start;flex-direction:column;align-items:flex-start!important;text-align:left!important;justify-content:space-between;min-height:188px!important;padding:18px!important;border-radius:var(--r)!important}
+.reel .task .grow{flex:none}.reel .task .m{justify-content:flex-start!important}.reel .pic{width:56px!important;height:56px!important}.reel .pic ha-icon{--mdc-icon-size:28px!important}
+.reel .tick{position:absolute;right:10px;top:16px;width:52px!important;height:52px!important}`;
+  body() {
+    const list = this.grabs(this.focus).filter((x) => this.phase(x) !== 'ahead');
+    return `<div class="hd"><h2 class="grow">${h('Up for grabs')}</h2><span class="mute">${list.length || ''}</span></div>${list.length ? `<div class="reel list">${list.map((x, i) => this.row(x, {}, i)).join('')}</div>` : `<div class="empty">${icon('mdi:hand-back-right-off-outline')}<span>${h('Every chore is taken')}</span></div>`}`;
+  }
+}
+class FamilyCard extends Card {
+  static form = [LOOK];
+  static css = Card.css + `
+.fam{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}
+.fam .tile{display:grid;justify-items:center;gap:6px;padding:10px 4px;border-radius:var(--rs);text-align:center;font-weight:600;overflow:hidden;min-width:0}`;
+  theme() { return this._config.look || this.person(this.me.person)?.theme || 'adult'; }
+  body() {
+    const wait = this.waiting().length;
+    return `<div class="hd"><h2 class="grow">${h('Chores today')}</h2>${this.me.manage && wait ? `<button class="btn tone" style="min-height:40px" data-do="go" data-path="/skilling/family">${h('{n} to approve', { n: wait })}</button>` : ''}</div>
+      <div class="fam">${this.earners.filter((p) => this.person(p).role === 'member' || this.person(p).left || this.person(p).month_chores).map((p) => { const x = this.person(p), all = x.left + x.done_today; return `<button class="tile" data-key="${p}" data-do="go" data-path="${this.link('today', p)}">${this.av(p, 72, all ? x.done_today / all : 0)}<span>${esc(this.first(p))}</span><span class="mute small">${x.away ? h('Away') : x.left ? h('{n} left', { n: x.left }) : all ? h('All done') : h('Free today')}</span></button>`; }).join('')}</div>`;
+  }
+}
+class ApproveCard extends Card {
+  static form = [LOOK];
+  theme() { return this._config.look || this.person(this.me.person)?.theme || 'adult'; }
+  draw() { if (this.d) this.toggleAttribute('hidden', !this.me.manage); super.draw(); }
+  body() {
+    const list = this.waiting(), due = this.d.statements.filter((x) => !x.paid && x.money > 0), sum = due.reduce((a, x) => a + x.money, 0);
+    return `<div class="hd"><h2 class="grow">${list.length ? h('{n} to approve', { n: list.length }) : h('Nothing to approve')}</h2>${list.length > 1 ? `<button class="btn tone" style="min-height:40px" data-do="approveAll">${h('Approve all')}</button>` : ''}</div>${list.length ? this.list(list, { plain: 1, approve: 1, who: 1 }) : ''}
+      ${due.length ? `<button class="empty clip" style="width:100%;color:inherit" data-do="go" data-path="/skilling/family">${icon('mdi:cash-clock')}<span class="grow">${h('Pocket money is ready to pay')}</span><strong>${this.amt(sum, 'money')}</strong></button>` : ''}`;
+  }
+}
+
+const define = (name, cls) => { if (!customElements.get(name)) customElements.define(name, cls); };
+define('skilling-panel', Panel);
+[['today', TodayCard, 'Skilling: my list', 'One person’s chores for today, with a tick for each'],
+  ['bank', BankCard, 'Skilling: savings jar', 'The jar that fills up, the bank and the savings goal'],
+  ['open', OpenCard, 'Skilling: up for grabs', 'Open chores anyone can take'],
+  ['family', FamilyCard, 'Skilling: the family', 'How far everyone is today'],
+  ['approve', ApproveCard, 'Skilling: to approve', 'Finished chores and pocket money waiting for a parent']].forEach(([id, cls, name, description]) => {
+  const type = `skilling-${id}-card`;
+  define(type, cls);
+  window.customCards = window.customCards || [];
+  // looked up when the card picker opens, so it's in the reader's language
+  if (!window.customCards.some((c) => c.type === type)) window.customCards.push({ type, get name() { return t(name); }, get description() { return t(description); }, preview: true, documentationURL: 'https://github.com/TheRealBatBro/HA-Skilling' });
+});
+// the picker needs the words before any card is on the page
+customElements.whenDefined('home-assistant').then(() => { if (!Object.keys(WORDS).length) speak(document.documentElement.lang || navigator.language); });

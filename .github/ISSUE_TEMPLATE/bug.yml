@@ -1,0 +1,11 @@
+name: Something doesn't work
+description: Tell what happened
+body:
+  - type: textarea
+    attributes: {label: What happened, and what did you expect?}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Skilling and Home Assistant version}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: Log, description: "Settings → System → Logs, search for skilling", render: text}

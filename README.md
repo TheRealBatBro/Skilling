@@ -2,6 +2,7 @@
 
 <p align="center">
 <a href="https://github.com/TheRealBatBro/Skilling/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FTheRealBatBro%2FSkilling%2Fmain%2Fcustom_components%2Fskilling%2Fmanifest.json&query=%24.version&style=for-the-badge&label=version&color=0B7C86&labelColor=0C2A44" alt="Version"></a>
+<a href="https://github.com/TheRealBatBro/Skilling/releases"><img src="https://img.shields.io/github/downloads/TheRealBatBro/Skilling/total?style=for-the-badge&label=downloads&color=5B8DEF&labelColor=0C2A44" alt="Downloads"></a>
 <img src="https://img.shields.io/badge/Home%20Assistant-2026.10+-3AA3EE?style=for-the-badge&labelColor=0C2A44" alt="Home Assistant 2026.10 or newer">
 <img src="https://img.shields.io/badge/languages-English%20%7C%20Dansk-F59A0B?style=for-the-badge&labelColor=0C2A44" alt="English and Danish">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F2605A?style=for-the-badge&labelColor=0C2A44" alt="MIT license"></a>

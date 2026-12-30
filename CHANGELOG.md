@@ -2,6 +2,11 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.1
+
+- In the card with the whole app, what floats up in the scenery keeps to the height of the card
+- Each version now comes as one file, so GitHub can count the downloads
+
 ## 0.2.0
 
 The first finished version. The betas below tell the whole story; in short:

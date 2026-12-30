@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  # the release waits for this
+  workflow_call:
 
 jobs:
   tests:

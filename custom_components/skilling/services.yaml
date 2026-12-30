@@ -4,7 +4,6 @@ add_chore:
     note: {selector: {text: {multiline: true}}}
     icon: {example: "mdi:dishwasher", selector: {icon: {}}}
     value: {example: 10, selector: {number: {min: 0, max: 100000, step: any, mode: box}}}
-    unit: {default: coins, selector: {select: {translation_key: unit, options: [money, coins]}}}
     assign: {default: open, selector: {select: {translation_key: assign, options: [open, person, rotate, each]}}}
     people: {selector: {entity: {multiple: true, filter: {domain: person}}}}
     repeat: {default: once, selector: {select: {translation_key: repeat, options: [once, daily, weekly, monthly, interval]}}}
@@ -27,5 +26,4 @@ give_bonus:
   fields:
     person: {required: true, selector: {entity: {filter: {domain: person}}}}
     amount: {required: true, example: 20, selector: {number: {min: -100000, max: 100000, step: any, mode: box}}}
-    unit: {required: true, default: coins, selector: {select: {translation_key: unit, options: [money, coins]}}}
     text: {example: "Great report card", selector: {text: {}}}

@@ -23,7 +23,10 @@ ROLE_MEMBER = "member"
 ROLE_TABLET = "tablet"  # a shared screen: may tick off chores for anyone, nothing else
 ROLES = (ROLE_PARENT, ROLE_MEMBER, ROLE_TABLET)
 
-THEMES = ("tots", "kids", "teen", "adult", "clean")
+THEMES = (  # three looks for each age
+    "tots", "meadow", "space", "kids", "jungle", "arcade", "teen", "sunset", "city",
+    "adult", "nordic", "peaks", "clean", "sand", "blueprint",
+)
 ASSIGN = ("open", "person", "rotate", "each")
 REPEAT = ("once", "daily", "weekly", "monthly", "interval")
 
@@ -34,16 +37,15 @@ KEEP_LEDGER_DAYS = 800
 LOOK_BACK_DAYS = 370
 
 # what a task takes over from its chore
-COPIED = ("title", "note", "icon", "value", "unit", "approve", "time_from", "time_to")
+COPIED = ("title", "note", "icon", "value", "approve", "time_from", "time_to")
 
 DEFAULT_SETTINGS: dict[str, Any] = {
-    "money": "kr",
+    "unit": MONEY,  # a family uses money or coins, never both
+    "money": "kr",  # what they are called
     "coins": "HA Coins",
-    "coin_rate": 0.0,  # money per coin; 0 means coins can't be exchanged
     "approve": True,
     "reminder": "",  # "17:00", or empty for no reminder
     "value": 10.0,  # what a new chore starts out with
-    "unit": COINS,
     # who can see what
     "bank_private": True,  # a bank is for its owner and the parents
     "bank_sensors": False,  # everyone with a login can read a sensor, so this is a choice of its own
@@ -76,7 +78,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "motion": True,
 }
 LATE = {"full": 1.0, "half": 0.5, "none": 0.0}
-BANK = ("money", "coins", "goal", "allowance", "month_money", "month_coins")
+BANK = ("balance", "goal", "allowance", "month_sum")
 
 
 class ChoreError(Exception):
@@ -129,7 +131,10 @@ def matches(chore: dict[str, Any], day: date) -> bool:
 class Book:
     def __init__(self, data: dict[str, Any] | None, now: Callable[[], datetime]) -> None:
         self.data = {**empty(), **(data or {})}
-        self.data["settings"] = {**DEFAULT_SETTINGS, **self.data["settings"]}
+        old = self.data["settings"]
+        self.data["settings"] = {k: old.get(k, v) for k, v in DEFAULT_SETTINGS.items()}
+        if "coin_rate" in old:
+            self._one_currency(old)
         for item in (*self.data["chores"].values(), *self.data["tasks"].values()):
             item.setdefault("time_from", "")
             item.setdefault("time_to", "")
@@ -138,6 +143,70 @@ class Book:
             person.setdefault("allowance", 0.0)
         self.now = now
         self.events: list[tuple[str, dict[str, Any]]] = []
+
+    def _one_currency(self, old: dict[str, Any]) -> None:
+        """Up to 0.2.0b0 everyone had money and coins side by side. Join them into one balance."""
+        people, rate = self.data["people"].values(), float(old["coin_rate"]) or 1.0
+        used = {i["unit"] for k in ("chores", "tasks") for i in self.data[k].values() if i["value"]}
+        used |= {r["unit"] for r in self.data["ledger"]} | {u for p in people for u in UNITS if p[u]}
+        unit = self.settings["unit"] = used.pop() if len(used) == 1 else old.get("unit", COINS)
+
+        def same(amount: float, was: str) -> float:
+            return _round(amount if was == unit else amount * rate if unit == MONEY else amount / rate)
+
+        for person in people:
+            person["balance"] = _round(sum(same(person.pop(u), u) for u in UNITS))
+            person["allowance"] = same(person.get("allowance", 0.0), MONEY)
+            if person.get("goal"):
+                person["goal"]["amount"] = same(person["goal"]["amount"], person["goal"].pop("unit"))
+        for item in (*self.data["chores"].values(), *self.data["tasks"].values()):
+            was = item.pop("unit")
+            for key in ("value", "full"):
+                if key in item:
+                    item[key] = same(item[key], was)
+        # exchanging between the two is no longer an event
+        self.data["ledger"] = [r for r in self.data["ledger"] if r["kind"] != "exchange"]
+        for row in self.data["ledger"]:
+            row["amount"] = same(row["amount"], row.pop("unit"))
+        for item in (*self.data["rewards"].values(), *self.data["claims"]):
+            item["cost"] = same(item["cost"], COINS)
+        for statement in self.data["statements"]:
+            statement["amount"] = _round(sum(same(statement.pop(u), u) for u in UNITS))
+
+    def begin(self, answers: dict[str, Any]) -> None:
+        """Take over what was answered in the setup guide."""
+        self.set_settings(rate=answers.get("rate"), **answers["settings"])
+        # parents first, so there is always one
+        for person, value in sorted(answers["people"].items(), key=lambda i: i[1]["role"] != ROLE_PARENT):
+            self.set_person(person, **value)
+        self.roll()
+
+    def _switch(self, unit: str, rate: float | None) -> None:
+        """Go from money to coins or back. Everything keeps its worth; rate is money per coin."""
+        if not rate or rate <= 0:
+            if self.in_use():
+                raise ChoreError("Write what one coin is worth, so everyone keeps what they have")
+            rate = 1.0
+        factor = rate if unit == MONEY else 1 / rate
+        lists = ((self.people.values(), ("balance", "allowance")), (self.chores.values(), ("value",)), (self.tasks.values(), ("value", "full")),
+                 (self.data["ledger"], ("amount",)), (self.data["rewards"].values(), ("cost",)), (self.data["claims"], ("cost",)),
+                 (self.data["statements"], ("amount",)), ([p["goal"] for p in self.people.values() if p["goal"]], ("amount",)), ([self.settings], ("value",)))
+        for items, keys in lists:
+            for item in items:
+                for key in keys:
+                    if key in item:
+                        item[key] = _round(item[key] * factor)
+        self.settings["unit"] = unit
+
+    def in_use(self) -> bool:
+        """Whether anything has a worth yet."""
+        return bool(self.chores or self.tasks or self.data["ledger"] or self.data["rewards"]
+                    or any(p["balance"] or p["allowance"] or p["goal"] for p in self.people.values()))
+
+    @property
+    def currency(self) -> str:
+        """What the money or the coins are called here."""
+        return self.settings[self.settings["unit"]]
 
     def slots(self, clock: str) -> list[tuple[str, dict[str, Any]]]:
         """Tasks whose time slot opens now, or closes soon."""
@@ -228,8 +297,7 @@ class Book:
             "allowance": 0.0,  # fixed pocket money each month
             "goal": None,
             "lang": "",  # the language this person last used Home Assistant in
-            "money": 0.0,
-            "coins": 0.0,
+            "balance": 0.0,
             "done": 0,
             **(old or {}),
             **changes,
@@ -261,7 +329,9 @@ class Book:
         if not [p for p, v in self.people.items() if v["role"] == ROLE_PARENT and p != leaving]:
             raise ChoreError("Someone has to be the parent. Make another person a parent first")
 
-    def set_settings(self, **changes: Any) -> None:
+    def set_settings(self, rate: float | None = None, **changes: Any) -> None:
+        if changes.get("unit", self.settings["unit"]) != self.settings["unit"]:
+            self._switch(changes["unit"], rate)
         self.data["settings"].update({k: v for k, v in changes.items() if k in DEFAULT_SETTINGS})
 
     # ── chores ─────────────────────────────────────────────────────────
@@ -274,7 +344,6 @@ class Book:
             "note": "",
             "icon": "mdi:broom",
             "value": 0.0,
-            "unit": COINS,
             "assign": "open",
             "people": [],
             "repeat": "once",
@@ -300,7 +369,7 @@ class Book:
             raise ChoreError("Give the chore a name")
         if chore["value"] < 0:
             raise ChoreError("The value can't be negative")
-        if chore["unit"] not in UNITS or chore["assign"] not in ASSIGN or chore["repeat"] not in REPEAT:
+        if chore["assign"] not in ASSIGN or chore["repeat"] not in REPEAT:
             raise ChoreError("Unknown choice")
         if chore["assign"] != "open" and not chore["people"]:
             raise ChoreError("Choose who should do it, or leave it open for anyone")
@@ -480,7 +549,7 @@ class Book:
     def _settle(self, task: dict[str, Any], parent: str | None) -> None:
         task.update(status=DONE, by=parent)
         self.people[task["person"]]["done"] += 1
-        self._post(task["person"], task["value"], task["unit"], "chore", task["title"], task=task["id"], icon=task["icon"])
+        self._post(task["person"], task["value"], "chore", task["title"], task=task["id"], icon=task["icon"])
         self._emit("completed", person=task["person"], task=dict(task))
 
     def undo(self, task_id: str) -> None:
@@ -490,7 +559,7 @@ class Book:
             person = self.people.get(task["person"])
             if person:
                 person["done"] = max(0, person["done"] - 1)
-                self._post(task["person"], -task["value"], task["unit"], "undo", task["title"], task=task["id"], icon=task["icon"])
+                self._post(task["person"], -task["value"], "undo", task["title"], task=task["id"], icon=task["icon"])
         elif task["status"] != PENDING:
             raise ChoreError("Only a finished chore can be undone")
         if "full" in task:
@@ -517,52 +586,39 @@ class Book:
         self._emit("rejected", person=person, task=dict(task))
 
     # ── bank ───────────────────────────────────────────────────────────
-    def _post(self, person: str, amount: float, unit: str, kind: str, text: str, **more: Any) -> None:
+    def _post(self, person: str, amount: float, kind: str, text: str, **more: Any) -> None:
         amount = _round(amount)
         account = self.people[person]
-        account[unit] = _round(account[unit] + amount)
+        account["balance"] = _round(account["balance"] + amount)
         now = self.now()
         if amount or kind == "chore":
             self.data["ledger"].append(
                 {"id": new_id(), "at": now.isoformat(), "month": now.strftime("%Y-%m"), "person": person,
-                 "amount": amount, "unit": unit, "kind": kind, "text": text, **more}
+                 "amount": amount, "kind": kind, "text": text, **more}
             )
 
-    def adjust(self, person: str, amount: float, unit: str, text: str) -> None:
+    def adjust(self, person: str, amount: float, text: str) -> None:
         self._person(person)
-        if unit not in UNITS or not amount:
+        if not amount:
             raise ChoreError("Enter an amount")
-        self._post(person, amount, unit, "bonus" if amount > 0 else "deduct", text.strip())
-        self._emit("adjusted", person=person, amount=_round(amount), unit=unit, text=text.strip())
+        self._post(person, amount, "bonus" if amount > 0 else "deduct", text.strip())
+        self._emit("adjusted", person=person, amount=_round(amount), text=text.strip())
 
     def pay_out(self, person: str, amount: float) -> None:
         """Hand over money now, outside the month statement."""
         account = self._person(person)
         amount = _round(amount)
-        if amount <= 0 or amount > account[MONEY]:
+        if amount <= 0 or amount > account["balance"]:
             raise ChoreError("There isn't that much money in the bank")
-        self._post(person, -amount, MONEY, "payout", "")
+        self._post(person, -amount, "payout", "")
         self._emit("paid", person=person, amount=amount)
 
-    def exchange(self, person: str, coins: float) -> None:
-        rate = float(self.data["settings"]["coin_rate"])
-        account = self._person(person)
-        coins = _round(coins)
-        if rate <= 0:
-            raise ChoreError("Coins can't be exchanged for money here")
-        if coins <= 0 or coins > account[COINS]:
-            raise ChoreError("There aren't that many coins in the bank")
-        self._post(person, -coins, COINS, "exchange", "")
-        self._post(person, coins * rate, MONEY, "exchange", "")
-
-    def set_goal(self, person: str, title: str, amount: float, unit: str) -> None:
+    def set_goal(self, person: str, title: str, amount: float) -> None:
         account = self._person(person)
         if not title.strip() or amount <= 0:
             account["goal"] = None
-        elif unit not in UNITS:
-            raise ChoreError("Unknown choice")
         else:
-            account["goal"] = {"title": title.strip(), "amount": _round(amount), "unit": unit}
+            account["goal"] = {"title": title.strip(), "amount": _round(amount)}
 
     # ── rewards ────────────────────────────────────────────────────────
     def save_reward(self, value: dict[str, Any]) -> None:
@@ -581,9 +637,9 @@ class Book:
         reward = self.data["rewards"].get(reward_id)
         if not reward:
             raise ChoreError("That reward is no longer in the shop")
-        if account[COINS] < reward["cost"]:
-            raise ChoreError("You need {missing} more {coins}", missing=f"{reward['cost'] - account[COINS]:g}", coins=self.data["settings"]["coins"])
-        self._post(person, -reward["cost"], COINS, "reward", reward["title"], icon=reward["icon"])
+        if account["balance"] < reward["cost"]:
+            raise ChoreError("You need {missing} more", missing=f"{_round(reward['cost'] - account['balance']):g} {self.currency}")
+        self._post(person, -reward["cost"], "reward", reward["title"], icon=reward["icon"])
         claim = {"id": new_id(), "person": person, "title": reward["title"], "icon": reward["icon"],
                  "cost": reward["cost"], "at": self.now().isoformat(), "given": None}
         self.data["claims"].append(claim)
@@ -614,15 +670,16 @@ class Book:
         made = []
         for person in self.earners():
             if self.people[person]["allowance"]:
-                self._post(person, self.people[person]["allowance"], MONEY, "allowance", "", month=month)
+                self._post(person, self.people[person]["allowance"], "allowance", "", month=month)
             rows = [r for r in self.data["ledger"] if r["person"] == person and r["month"] == month]
-            money = _round(sum(r["amount"] for r in rows if r["unit"] == MONEY and r["kind"] != "statement"))
-            earned = _round(sum(r["amount"] for r in rows if r["unit"] == COINS and r["kind"] not in ("reward", "exchange")))
+            # money is what there is to hand over; coins are what was earned, and stay in the bank
+            leave = ("statement",) if self.settings["unit"] == MONEY else ("statement", "reward", "payout")
+            amount = _round(sum(r["amount"] for r in rows if r["kind"] not in leave))
             count = sum(r["kind"] == "chore" for r in rows) - sum(r["kind"] == "undo" for r in rows)
-            if not rows or (not money and not earned and count <= 0):
+            if not rows or (not amount and count <= 0):
                 continue
-            statement = {"id": f"{month}_{person}", "month": month, "person": person, "money": max(0.0, money),
-                         "coins": earned, "chores": max(0, count), "paid": None}
+            statement = {"id": f"{month}_{person}", "month": month, "person": person, "amount": max(0.0, amount),
+                         "chores": max(0, count), "paid": None}
             self.data["statements"].append(statement)
             made.append(statement)
         if made:
@@ -635,9 +692,9 @@ class Book:
             if statement["paid"]:
                 raise ChoreError("That month is already paid")
             person = statement["person"]
-            if person in self.people:
-                amount = min(statement["money"], max(0.0, self.people[person][MONEY]))
-                self._post(person, -amount, MONEY, "statement", statement["month"])
+            if person in self.people and self.settings["unit"] == MONEY:
+                amount = min(statement["amount"], max(0.0, self.people[person]["balance"]))
+                self._post(person, -amount, "statement", statement["month"])
                 self._emit("paid", person=person, amount=amount, month=statement["month"])
             statement["paid"] = self.now().isoformat()
             return
@@ -678,12 +735,11 @@ class Book:
 
     def figures(self, person: str) -> dict[str, Any]:
         month = self.today().strftime("%Y-%m")
-        rows = [r for r in self.data["ledger"] if r["person"] == person and r["month"] == month and r["kind"] not in ("statement", "payout", "reward", "exchange")]
+        rows = [r for r in self.data["ledger"] if r["person"] == person and r["month"] == month and r["kind"] not in ("statement", "payout", "reward")]
         mine = [t for t in self.tasks.values() if t["person"] == person]
         today = self.today().isoformat()
         return {
-            "month_money": _round(sum(r["amount"] for r in rows if r["unit"] == MONEY)),
-            "month_coins": _round(sum(r["amount"] for r in rows if r["unit"] == COINS)),
+            "month_sum": _round(sum(r["amount"] for r in rows)),
             "month_chores": max(0, sum(r["kind"] == "chore" for r in rows) - sum(r["kind"] == "undo" for r in rows)),
             "left": sum(t["status"] == OPEN and (t["due"] or today) <= today for t in mine),
             "done_today": sum(t["status"] in (PENDING, DONE) and (t["done_at"] or "")[:10] == today for t in mine),

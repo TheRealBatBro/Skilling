@@ -31,11 +31,11 @@ Skilling gives your family its own page in Home Assistant. Every finished chore 
 <tr><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/shield-check.png" width="48" alt=""><br><b>Parents decide</b><br><sub>Approve chores from the phone, and choose what children can see and do</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/bell-ring.png" width="48" alt=""><br><b>Month end</b><br><sub>The month is added up and sent to the parents, who pay with one tap</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/fire.png" width="48" alt=""><br><b>Worth coming back to</b><br><sub>Levels, days in a row, savings goals and a little party when the list is empty</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/translate.png" width="48" alt=""><br><b>Your language</b><br><sub>English and Danish, following each person's profile. Add your own from the page</sub></td></tr>
 </table>
 
-## Five looks, from preschool to parents
+## 15 looks, from preschool to parents
 
-Everyone picks their own, in light and dark. Small kids get big pictures and big buttons; adults get a list.
+Three for each age, in light and dark, with scenery that moves and coins of their own. Everyone picks theirs from live previews. Small kids get big pictures and big buttons; adults get a list.
 
-<p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/looks.webp" alt="The five looks: small kids, bigger kids, teen, adult and clean"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/looks.webp" alt="The 15 looks: Sky, Meadow and Space for small kids, Under the sea, Jungle and Arcade for bigger kids, Glow, Sunset drive and Night city for teens, Garden, Northern lights and Mountains for adults, and Simple, Sand and Blueprint"></p>
 
 ## On the kitchen wall
 
@@ -66,7 +66,8 @@ Without `person`, a card shows whoever is looking. `look` is `tots`, `kids`, `te
 1. Press the button, or add `https://github.com/TheRealBatBro/Skilling` as a custom repository of type *Integration* in the Marketplace (or HACS). Then download it.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → Skilling**.
-4. Open **Skilling** in the sidebar and choose who's in the family.
+4. A guide takes you through every setting: money or coins, who's in the family, their looks and phones, and who can do what. Run it again at any time with **Reconfigure** on the integration.
+5. Open **Skilling** in the sidebar and add the first chore.
 
 People come from **Settings → People** in Home Assistant. A person needs a Home Assistant user to have their own view.
 
@@ -78,7 +79,7 @@ People come from **Settings → People** in Home Assistant. A person needs a Hom
 > [!IMPORTANT]
 > Skilling is in beta. It works, but things can still change, so take a backup before you update.
 
-Versions are written like Home Assistant's own: `0.2.0b0` is the first beta of 0.2.0, and `0.2.0` is the finished version. To be offered new betas, turn on the **Pre-release** switch on Skilling's device under the Marketplace (or HACS) integration. The switch is disabled at first, so enable the entity before you turn it on. [What's new in each version](CHANGELOG.md)
+Versions are written like Home Assistant's own: `0.2.0b1` is a beta of 0.2.0, and `0.2.0` is the finished version. [What's new in each version](CHANGELOG.md)
 
 To install by hand, copy `custom_components/skilling` to `config/custom_components` and continue from step 2.
 
@@ -88,7 +89,7 @@ Everything is under **Manage → Settings**, and only parents can open it.
 
 | | You choose |
 |---|---|
-| **Money and coins** | Currency, the name of the coins, what a coin is worth in money, what a new chore starts at, and whether it needs approval |
+| **Money or coins** | Which of them the family uses and what it's called, what a new chore starts at, and whether it needs approval. Switch at any time: everything is changed over, so everyone keeps what they have |
 | **Who can see what** | Private banks (on from the start), whether children see how the others are doing, and sensors of the balances (off from the start) |
 | **What children can do** | Choose a look, undo, finish early, save for a goal, buy rewards, save an open chore for later, and how many open chores they can take |
 | **Time and late chores** | Late chores pay everything, half or nothing; what happens to chores that weren't done; reminders |
@@ -109,7 +110,7 @@ Home Assistant itself checks these rules. When banks are private, other people's
 <summary><b>How the month end works</b></summary>
 <br>
 
-Just after midnight on the 1st, each person's month is added up: money earned and fixed pocket money, minus what was already paid out or taken back. The parents get a notification and see the amounts under **Family**. **Mark as paid** takes the money out of the bank. Coins stay until they're spent in the reward shop, or exchanged for money if you've set what a coin is worth.
+Just after midnight on the 1st, each person's month is added up: money earned and fixed pocket money, minus what was already paid out or taken back. The parents get a notification and see the amounts under **Family**. **Mark as paid** takes the money out of the bank. If the family uses coins, nothing is paid out: the parents see what everyone earned, and the coins stay until they're spent in the reward shop.
 
 </details>
 
@@ -133,7 +134,7 @@ Just after midnight on the 1st, each person's month is added up: money earned an
 <br>
 
 - `sensor.skilling_<person>_left`, with days in a row and the list as attributes, `sensor.skilling_open` and `sensor.skilling_waiting`
-- `sensor.skilling_<person>_money` and `_coins`, when you turn on sensors of the balances. Everyone who can sign in to Home Assistant can read them
+- `sensor.skilling_<person>_bank`, when you turn on sensors of the balances. Everyone who can sign in to Home Assistant can read them
 - Actions `skilling.add_chore`, `complete_chore`, `approve_chore` and `give_bonus`
 - Event `skilling_event` with `type`: `assigned`, `pending`, `completed`, `approved`, `rejected`, `adjusted`, `redeemed`, `paid` or `statement`
 
@@ -145,7 +146,7 @@ triggers:
     to: end
 actions:
   - action: skilling.add_chore
-    data: {title: Hang up the laundry, icon: mdi:washing-machine, value: 5, unit: money}
+    data: {title: Hang up the laundry, icon: mdi:washing-machine, value: 5}
 ```
 
 </details>

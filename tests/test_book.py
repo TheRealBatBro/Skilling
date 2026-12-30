@@ -37,7 +37,7 @@ def book(clock):
 
 
 def add(book, **v):
-    return book.save_chore({"title": "Dishes", "value": 10, "unit": "money", **v})
+    return book.save_chore({"title": "Dishes", "value": 10, **v})
 
 
 def todo(book, status="open"):
@@ -49,26 +49,26 @@ def test_open_chore_becomes_the_finishers(book):
     task = todo(book)[0]
     assert task["person"] is None
     book.complete(task["id"], EMMA)
-    assert task["person"] == EMMA and book.people[EMMA]["money"] == 0
+    assert task["person"] == EMMA and book.people[EMMA]["balance"] == 0
     book.approve(task["id"], ANNA)
-    assert book.people[EMMA]["money"] == 10 and task["by"] == ANNA
+    assert book.people[EMMA]["balance"] == 10 and task["by"] == ANNA
     with pytest.raises(ChoreError):
         book.approve(task["id"], PETER)
     with pytest.raises(ChoreError):
         book.complete(task["id"], OSCAR)
-    assert book.people[EMMA]["money"] == 10
+    assert book.people[EMMA]["balance"] == 10
 
 
 def test_without_approval_the_value_is_paid_at_once(book):
-    add(book, approve=False, unit="coins", value=3)
+    add(book, approve=False, value=3)
     book.complete(todo(book)[0]["id"], OSCAR)
-    assert book.people[OSCAR]["coins"] == 3 and book.people[OSCAR]["money"] == 0
+    assert book.people[OSCAR]["balance"] == 3
 
 
 def test_assigned_chore_pays_its_owner_whoever_ticks_it(book):
     add(book, assign="person", people=[EMMA])
     book.complete(todo(book)[0]["id"], OSCAR, approved=True)
-    assert book.people[EMMA]["money"] == 10 and book.people[OSCAR]["money"] == 0
+    assert book.people[EMMA]["balance"] == 10 and book.people[OSCAR]["balance"] == 0
 
 
 def test_open_chore_for_some_only_and_claiming(book):
@@ -91,9 +91,9 @@ def test_undo_and_reject_take_the_value_back(book):
     task = todo(book)[0]
     book.complete(task["id"], EMMA, approved=True)
     book.undo(task["id"])
-    assert book.people[EMMA]["money"] == 0 and book.people[EMMA]["done"] == 0
+    assert book.people[EMMA]["balance"] == 0 and book.people[EMMA]["done"] == 0
     assert task["status"] == "open" and task["person"] is None
-    assert book.figures(EMMA)["month_money"] == 0 and book.figures(EMMA)["month_chores"] == 0
+    assert book.figures(EMMA)["month_sum"] == 0 and book.figures(EMMA)["month_chores"] == 0
     book.complete(task["id"], EMMA)
     book.reject(task["id"])
     assert task["status"] == "open" and task["person"] == EMMA
@@ -161,45 +161,40 @@ def test_everyone_gets_their_own(book, clock):
 def test_month_statement_and_payment(book, clock):
     add(book, value=12.5)
     book.complete(todo(book)[0]["id"], EMMA, approved=True)
-    book.adjust(EMMA, 5, "coins", "")
-    book.adjust(EMMA, 40, "money", "Good report")
+    book.adjust(EMMA, 5, "")
+    book.adjust(EMMA, 40, "Good report")
     book.pay_out(EMMA, 20)
     book.take_events()
     clock.days(30); book.roll(); book.roll()
     (s,) = book.data["statements"]
-    assert (s["month"], s["money"], s["coins"], s["chores"]) == ("2026-12", 32.5, 5, 1)
+    assert (s["month"], s["amount"], s["chores"]) == ("2026-12", 37.5, 1)
     assert [k for k, _ in book.take_events()] == ["statement"]
-    book.adjust(EMMA, 7, "money", "January")
+    book.adjust(EMMA, 7, "January")
     book.pay_statement(s["id"])
-    assert book.people[EMMA]["money"] == 7 and book.people[EMMA]["coins"] == 5
+    assert book.people[EMMA]["balance"] == 7
     with pytest.raises(ChoreError):
         book.pay_statement(s["id"])
     clock.days(31); book.roll()
-    assert book.data["statements"][-1]["money"] == 7  # paying December isn't part of January
+    assert book.data["statements"][-1]["amount"] == 7  # paying December isn't part of January
 
 
 def test_money_adds_up_without_float_dust(book):
     for _ in range(3):
-        book.adjust(EMMA, 0.1, "money", "")
-    assert book.people[EMMA]["money"] == 0.3
+        book.adjust(EMMA, 0.1, "")
+    assert book.people[EMMA]["balance"] == 0.3
 
 
-def test_rewards_exchange_and_goal(book):
+def test_rewards_and_goal(book):
     book.save_reward({"title": "Movie night", "cost": 20})
     reward = next(iter(book.data["rewards"]))
-    with pytest.raises(ChoreError, match="20 more"):
+    with pytest.raises(ChoreError, match="20 kr more"):
         book.redeem(EMMA, reward)
-    book.adjust(EMMA, 30, "coins", "")
+    book.adjust(EMMA, 30, "")
     book.redeem(EMMA, reward)
-    assert book.people[EMMA]["coins"] == 10 and not book.data["claims"][0]["given"]
-    with pytest.raises(ChoreError):
-        book.exchange(EMMA, 5)
-    book.set_settings(coin_rate=0.5)
-    book.exchange(EMMA, 5)
-    assert (book.people[EMMA]["coins"], book.people[EMMA]["money"]) == (5, 2.5)
-    book.set_goal(EMMA, "Skateboard", 400, "money")
+    assert book.people[EMMA]["balance"] == 10 and not book.data["claims"][0]["given"]
+    book.set_goal(EMMA, "Skateboard", 400)
     assert book.people[EMMA]["goal"]["amount"] == 400
-    book.set_goal(EMMA, "", 0, "money")
+    book.set_goal(EMMA, "", 0)
     assert book.people[EMMA]["goal"] is None
 
 
@@ -224,7 +219,7 @@ def test_editing_keeps_or_replans_tasks(book, clock):
     clock.days(1); book.roll()
     assert todo(book)[0]["person"] == OSCAR
     book.delete_chore(cid)
-    assert not todo(book) and book.people[EMMA]["money"] == 15
+    assert not todo(book) and book.people[EMMA]["balance"] == 15
 
 
 def test_a_parent_must_stay_and_leaving_cleans_up(book):
@@ -245,7 +240,7 @@ def test_parents_chosen_per_child(book):
     assert book.parents_of(EMMA) == [ANNA]
 
 
-@pytest.mark.parametrize("bad", [{"title": " "}, {"value": -1}, {"assign": "person"}, {"repeat": "weekly"}, {"unit": "gold"}])
+@pytest.mark.parametrize("bad", [{"title": " "}, {"value": -1}, {"assign": "person"}, {"repeat": "weekly"}])
 def test_bad_chores_are_refused(book, bad):
     with pytest.raises(ChoreError):
         add(book, **bad)
@@ -284,7 +279,7 @@ def test_errors_carry_their_text_for_translation(book):
     book.save_reward({"title": "Movie", "cost": 20})
     with pytest.raises(ChoreError) as err:
         book.redeem(EMMA, next(iter(book.data["rewards"])))
-    assert err.value.text == "You need {missing} more {coins}" and err.value.values["missing"] == "20"
+    assert err.value.text == "You need {missing} more" and err.value.values["missing"] == "20 kr"
 
 
 def test_data_from_before_time_slots(book, clock):
@@ -300,13 +295,13 @@ def test_late_chores_can_be_worth_less(book, clock):
         book.set_settings(late=rule)
         add(book, assign="person", people=[EMMA], time_to="14:00", approve=False)  # it's 15:00
         task = todo(book)[0]
-        before = book.people[EMMA]["money"]
+        before = book.people[EMMA]["balance"]
         book.complete(task["id"], EMMA)
-        assert book.people[EMMA]["money"] - before == paid
+        assert book.people[EMMA]["balance"] - before == paid
         book.undo(task["id"])
-        assert book.people[EMMA]["money"] == before and task["value"] == 10
+        assert book.people[EMMA]["balance"] == before and task["value"] == 10
         book.complete(task["id"], EMMA, approved=True)  # a parent gives the full value
-        assert book.people[EMMA]["money"] - before == 10
+        assert book.people[EMMA]["balance"] - before == 10
 
 
 def test_unfinished_chores_can_go_at_midnight(book, clock):
@@ -322,12 +317,12 @@ def test_trusted_and_fixed_pocket_money(book, clock):
     book.set_person(EMMA, trusted=True, allowance=100)
     add(book, assign="person", people=[EMMA])
     book.complete(todo(book)[0]["id"], EMMA)
-    assert book.people[EMMA]["money"] == 10
+    assert book.people[EMMA]["balance"] == 10
     clock.days(30)
     book.roll()
     book.roll()
-    assert book.people[EMMA]["money"] == 110
-    assert [(s["person"], s["month"], s["money"]) for s in book.data["statements"]] == [(EMMA, "2026-12", 110)]
+    assert book.people[EMMA]["balance"] == 110
+    assert [(s["person"], s["month"], s["amount"]) for s in book.data["statements"]] == [(EMMA, "2026-12", 110)]
 
 
 def test_warning_time(book, clock):
@@ -335,3 +330,67 @@ def test_warning_time(book, clock):
     for warn, found in ((60, 1), (15, 0), (0, 0)):
         book.set_settings(warn=warn)
         assert len(book.slots("15:00")) == found
+
+
+def test_money_becomes_coins_and_back(book, clock):
+    """Everything keeps its worth, and nothing changes without a price."""
+    add(book, value=10, repeat="daily", assign="person", people=[EMMA])
+    book.complete(todo(book)[0]["id"], None, approved=True)
+    book.set_person(EMMA, allowance=50.0)
+    book.set_goal(EMMA, "Bike", 400)
+    book.save_reward({"title": "Movie", "cost": 20})
+    before = book.snapshot()
+    for price in (None, 0):
+        with pytest.raises(ChoreError):
+            book.set_settings(unit="coins", rate=price)
+    assert book.snapshot() == before
+    book.set_settings(unit="coins", rate=0.5)
+    emma, (row,), (reward,) = book.people[EMMA], book.data["ledger"], book.data["rewards"].values()
+    assert (emma["balance"], emma["allowance"], emma["goal"]["amount"], row["amount"], reward["cost"]) == (20, 100, 800, 20, 40)
+    assert {c["value"] for c in book.chores.values()} == {20} and book.settings["value"] == 20 and book.currency == "HA Coins"
+    clock.days(31); book.roll()
+    book.pay_statement(book.data["statements"][0]["id"])
+    assert book.people[EMMA]["balance"] == 120  # coins are kept, so there is nothing to hand over
+    book.set_settings(unit="money", rate=0.5)
+    assert book.people[EMMA]["balance"] == 60 and {c["value"] for c in book.chores.values()} == {10}
+
+
+def old_book(**settings):
+    def row(i, unit, amount, kind="chore"):
+        return {"id": i, "at": "2026-12-01T10:00:00+01:00", "month": "2026-12", "person": EMMA, "amount": amount, "unit": unit, "kind": kind, "text": "", "task": i}
+
+    task = {"title": "A", "note": "", "icon": "mdi:broom", "approve": True, "chore": "c", "date": "2026-12-01", "due": None, "open": True, "for": [],
+            "person": None, "status": "open", "done_at": None, "by": None}
+    return {
+        "settings": {"money": "kr", "coins": "HA Coins", "coin_rate": 0.5, "unit": "money", **settings},
+        "people": {ANNA: {"role": "parent", "theme": "adult", "notify": "", "parents": [], "away": False, "goal": None, "money": 0.0, "coins": 0.0, "done": 0},
+                   EMMA: {"role": "member", "theme": "kids", "notify": "", "parents": [], "away": False, "allowance": 50.0, "money": 15.0, "coins": 20.0, "done": 2,
+                          "goal": {"title": "Bike", "amount": 100, "unit": "coins"}}},
+        "tasks": {"t": {"id": "t", "value": 4, "unit": "coins", "full": 8, **task}},
+        "ledger": [row("a", "money", 15), row("b", "coins", 30), row("x", "coins", -10, "exchange")],
+        "rewards": {"r": {"id": "r", "title": "Movie", "cost": 20, "icon": "mdi:gift"}},
+        "statements": [{"id": "s", "month": "2026-11", "person": EMMA, "money": 15.0, "coins": 10.0, "chores": 1, "paid": None}],
+    }
+
+
+def test_a_bank_with_both_becomes_one(clock):
+    book = Book(old_book(), clock)
+    emma = book.people[EMMA]
+    assert emma["balance"] == 25 and emma["allowance"] == 50 and emma["goal"] == {"title": "Bike", "amount": 50}
+    assert (book.tasks["t"]["value"], book.tasks["t"]["full"], book.data["rewards"]["r"]["cost"], book.data["statements"][0]["amount"]) == (2, 4, 10, 20)
+    assert [r["amount"] for r in book.data["ledger"]] == [15, 15]
+    left = str(book.data)
+    assert "'unit': 'coins'" not in left and "coin_rate" not in left and "'money': 15" not in left
+    again = Book(book.data, clock)  # and only once
+    assert again.people[EMMA]["balance"] == 25
+
+    coins = Book(old_book(unit="coins"), clock)
+    assert coins.people[EMMA]["balance"] == 50 and coins.people[EMMA]["allowance"] == 100
+
+
+def test_an_old_bank_with_only_money_stays_money(clock):
+    data = old_book(unit="coins", coin_rate=0.0)
+    data.update(tasks={}, ledger=data["ledger"][:1], statements=[])
+    data["people"][EMMA]["coins"] = 0.0
+    book = Book(data, clock)
+    assert book.settings["unit"] == "money" and book.people[EMMA]["balance"] == 15

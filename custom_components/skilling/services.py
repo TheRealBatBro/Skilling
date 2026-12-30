@@ -8,7 +8,7 @@ from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 
 from .actions import CHORE, run
-from .book import OPEN, PENDING, UNITS, ChoreError
+from .book import OPEN, PENDING, ChoreError
 from .const import DOMAIN
 from .manager import Manager, get_manager
 from .texts import tr
@@ -66,6 +66,5 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(DOMAIN, "approve_chore", approve, vol.Schema(NAMED))
     hass.services.async_register(
         DOMAIN, "give_bonus", bonus,
-        vol.Schema({vol.Required("person"): cv.entity_domain("person"), vol.Required("amount"): vol.Coerce(float),
-                    vol.Required("unit"): vol.In(UNITS), vol.Optional("text", default=""): cv.string}),
+        vol.Schema({vol.Required("person"): cv.entity_domain("person"), vol.Required("amount"): vol.Coerce(float), vol.Optional("text", default=""): cv.string}),
     )

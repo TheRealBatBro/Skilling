@@ -25,7 +25,6 @@ CHORE = {
     vol.Optional("note"): vol.All(str, vol.Length(max=500)),
     vol.Optional("icon"): ICON,
     vol.Optional("value"): VALUE,
-    vol.Optional("unit"): vol.In(UNITS),
     vol.Optional("assign"): vol.In(ASSIGN),
     vol.Optional("people"): [cv.entity_domain("person")],
     vol.Optional("repeat"): vol.In(REPEAT),
@@ -55,15 +54,14 @@ SCHEMAS: dict[str, dict] = {
     "release": TASK,
     "undo": TASK,
     "redeem": {**PERSON, vol.Required("reward"): str},
-    "exchange": {**PERSON, vol.Required("coins"): VALUE},
-    "goal": {**PERSON, vol.Required("title"): TEXT, vol.Required("amount"): VALUE, vol.Required("unit"): vol.In(UNITS)},
+    "goal": {**PERSON, vol.Required("title"): TEXT, vol.Required("amount"): VALUE},
     "theme": {**PERSON, vol.Required("theme"): vol.In(THEMES)},
     # parents only
     "approve": TASK,
     "reject": TASK,
     "save_chore": CHORE,
     "delete_chore": {vol.Required("id"): str},
-    "adjust": {**PERSON, vol.Required("amount"): AMOUNT, vol.Required("unit"): vol.In(UNITS), vol.Optional("text", default=""): TEXT},
+    "adjust": {**PERSON, vol.Required("amount"): AMOUNT, vol.Optional("text", default=""): TEXT},
     "pay_out": {**PERSON, vol.Required("amount"): VALUE},
     "pay_statement": {vol.Required("id"): str},
     "save_reward": {vol.Optional("id"): vol.Any(None, str), vol.Required("title"): TEXT, vol.Required("cost"): VALUE, vol.Optional("icon"): ICON},
@@ -86,11 +84,11 @@ SCHEMAS: dict[str, dict] = {
     "settings": {
         vol.Optional("money"): vol.All(str, vol.Strip, vol.Length(min=1, max=12)),
         vol.Optional("coins"): vol.All(str, vol.Strip, vol.Length(min=1, max=24)),
-        vol.Optional("coin_rate"): VALUE,
         vol.Optional("approve"): bool,
         vol.Optional("reminder"): TIME,
         vol.Optional("value"): VALUE,
         vol.Optional("unit"): vol.In(UNITS),
+        vol.Optional("rate"): VALUE,  # money per coin, when going from one to the other
         vol.Optional("late"): vol.In(LATE),
         vol.Optional("warn"): vol.All(vol.Coerce(int), vol.Range(min=0, max=180)),
         vol.Optional("claim_max"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)),
@@ -98,7 +96,7 @@ SCHEMAS: dict[str, dict] = {
         **{vol.Optional(name): bool for name in SWITCHES},
     },
 }
-OWN = ("complete", "claim", "release", "undo", "redeem", "exchange", "goal", "theme")
+OWN = ("complete", "claim", "release", "undo", "redeem", "goal", "theme")
 TABLET = ("complete", "claim", "release", "undo")
 VALIDATE = {name: vol.Schema(schema) for name, schema in SCHEMAS.items()}
 
@@ -167,10 +165,8 @@ def run(manager: Manager, me: dict[str, Any], name: str, raw: dict[str, Any]) ->
         book.reject(data["task"])
     elif name == "redeem":
         book.redeem(data["person"], data["reward"])
-    elif name == "exchange":
-        book.exchange(data["person"], data["coins"])
     elif name == "goal":
-        book.set_goal(data["person"], data["title"], data["amount"], data["unit"])
+        book.set_goal(data["person"], data["title"], data["amount"])
     elif name == "theme":
         if data["person"] not in book.people:
             raise ChoreError("Choose who this is for")
@@ -180,7 +176,7 @@ def run(manager: Manager, me: dict[str, Any], name: str, raw: dict[str, Any]) ->
     elif name == "delete_chore":
         book.delete_chore(data["id"])
     elif name == "adjust":
-        book.adjust(data["person"], data["amount"], data["unit"], data["text"])
+        book.adjust(data["person"], data["amount"], data["text"])
     elif name == "pay_out":
         book.pay_out(data["person"], data["amount"])
     elif name == "pay_statement":

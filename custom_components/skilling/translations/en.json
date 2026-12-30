@@ -1,13 +1,147 @@
 {
   "config": {
     "step": {
-      "user": {
-        "title": "Skilling",
-        "description": "Adds Skilling to the sidebar: chores and pocket money for the family. You choose the people, the currency and the chores there."
+      "currency": {
+        "title": "Welcome to Skilling",
+        "description": "Step {step} of {steps}. This guide goes through every setting. All of them can be changed later. First: what does the family use for chores, banks and rewards?",
+        "data": {
+          "unit": "Money or coins"
+        }
+      },
+      "money": {
+        "title": "Money",
+        "description": "Step {step} of {steps}.",
+        "data": {
+          "money": "Currency",
+          "rate": "What was one coin worth?",
+          "value": "A new chore is worth",
+          "approve": "New chores need a parent's approval"
+        },
+        "data_description": {
+          "money": "Shown next to every amount, like kr or €.",
+          "rate": "Everything is changed over at this price, so everyone keeps what they have.",
+          "value": "What the amount starts at when you add a chore."
+        }
+      },
+      "coins": {
+        "title": "Coins",
+        "description": "Step {step} of {steps}.",
+        "data": {
+          "coins": "What are the coins called?",
+          "rate": "What is one coin worth in the old money?",
+          "value": "A new chore is worth",
+          "approve": "New chores need a parent's approval"
+        },
+        "data_description": {
+          "rate": "Everything is changed over at this price, so everyone keeps what they have.",
+          "value": "What the amount starts at when you add a chore."
+        }
+      },
+      "family": {
+        "title": "Who's in the family?",
+        "description": "Step {step} of {steps}. Parents add chores, approve them and pay out.",
+        "data": {
+          "parents": "Parents",
+          "children": "Children",
+          "screens": "Shared screens"
+        },
+        "data_description": {
+          "screens": "Like a tablet on the wall. It can tick off chores for anyone."
+        }
+      },
+      "person": {
+        "title": "{name}",
+        "description": "Step {step} of {steps}.",
+        "data": {
+          "theme": "Look",
+          "notify": "Send notifications to",
+          "allowance": "Fixed pocket money each month, in {unit}",
+          "trusted": "Trusted: chores count without approval",
+          "parents": "Who approves and pays?"
+        },
+        "data_description": {
+          "theme": "The page shows all looks with a preview, and it can be changed there at any time.",
+          "parents": "Nobody chosen means every parent."
+        }
+      },
+      "privacy": {
+        "title": "Who can see what",
+        "description": "Step {step} of {steps}.",
+        "data": {
+          "bank_private": "A bank can only be seen by its owner and the parents",
+          "family": "Children can see how the others are doing",
+          "bank_sensors": "Make sensors of the balances"
+        },
+        "data_description": {
+          "bank_sensors": "Everyone who can sign in to Home Assistant can read a sensor, also when banks are private."
+        }
+      },
+      "children": {
+        "title": "What children can do",
+        "description": "Step {step} of {steps}.",
+        "data": {
+          "looks": "Choose their own look",
+          "undo": "Undo a chore they ticked off",
+          "early": "Finish a chore before its time",
+          "goals": "Save for a goal",
+          "shop": "Buy in the reward shop",
+          "claim": "Save an open chore for themselves",
+          "claim_max": "Saved at a time, at most",
+          "open_max": "Open chores a day, at most"
+        },
+        "data_description": {
+          "claim_max": "0 for no limit.",
+          "open_max": "0 for no limit."
+        }
+      },
+      "time": {
+        "title": "Time and late chores",
+        "description": "Step {step} of {steps}.",
+        "data": {
+          "late": "A chore finished too late pays",
+          "carry": "Keep repeating chores that weren't done, until the next time they come up",
+          "warn": "Remind before a time slot ends",
+          "reminder": "Remind everyone about chores left at"
+        },
+        "data_description": {
+          "reminder": "Empty for never."
+        }
+      },
+      "tell": {
+        "title": "Notifications",
+        "description": "Step {step} of {steps}. The first four go to the person, the last two to the parents.",
+        "data": {
+          "tell_new": "A new chore",
+          "tell_start": "A time slot starts",
+          "tell_answer": "A chore is approved or sent back",
+          "tell_bonus": "A bonus",
+          "tell_waiting": "A chore to approve, or a reward to hand over",
+          "tell_month": "The month's totals"
+        }
+      },
+      "fun": {
+        "title": "Fun and motion",
+        "description": "Step {step} of {steps}. After this, everything is ready. Open Skilling in the sidebar and add the first chore.",
+        "data": {
+          "levels": "Levels",
+          "streaks": "Days in a row",
+          "ranking": "Sort the family by most chores this month",
+          "cheer": "Celebrate new levels, goals and an empty list",
+          "motion": "Moving backgrounds"
+        }
       }
     },
+    "error": {
+      "name_length": "Write a name: up to 12 characters for money, 24 for coins",
+      "rate": "Write what one coin is worth",
+      "no_parent": "Choose at least one parent",
+      "twice": "Someone is chosen in two places",
+      "missing": "Everyone who has a bank has to be here. Take people out on the Manage page in Skilling instead"
+    },
     "abort": {
-      "single_instance_allowed": "Skilling is already set up."
+      "single_instance_allowed": "Skilling is already set up.",
+      "reconfigure_successful": "Saved. Every screen is up to date.",
+      "not_running": "Skilling isn't running. Start it first, then try again."
     }
   },
   "services": {
@@ -30,10 +164,6 @@
         "value": {
           "name": "Value",
           "description": "What it's worth."
-        },
-        "unit": {
-          "name": "Paid in",
-          "description": "Money or coins."
         },
         "assign": {
           "name": "Who",
@@ -107,7 +237,7 @@
     },
     "give_bonus": {
       "name": "Give bonus",
-      "description": "Adds money or coins to someone's bank. A negative amount takes it out.",
+      "description": "Adds an amount to someone's bank. A negative amount takes it out.",
       "fields": {
         "person": {
           "name": "Person",
@@ -116,10 +246,6 @@
         "amount": {
           "name": "Amount",
           "description": "How much."
-        },
-        "unit": {
-          "name": "Paid in",
-          "description": "Money or coins."
         },
         "text": {
           "name": "Reason",
@@ -131,8 +257,8 @@
   "selector": {
     "unit": {
       "options": {
-        "money": "Money",
-        "coins": "Coins"
+        "money": "Money, like kr or €",
+        "coins": "Coins of our own"
       }
     },
     "assign": {
@@ -151,15 +277,53 @@
         "monthly": "Every month",
         "interval": "Every few days"
       }
+    },
+    "look": {
+      "options": {
+        "tots": "Small kids: Sky",
+        "meadow": "Small kids: Meadow",
+        "space": "Small kids: Space",
+        "kids": "Bigger kids: Under the sea",
+        "jungle": "Bigger kids: Jungle",
+        "arcade": "Bigger kids: Arcade",
+        "teen": "Teen: Glow",
+        "sunset": "Teen: Sunset drive",
+        "city": "Teen: Night city",
+        "adult": "Adult: Garden",
+        "nordic": "Adult: Northern lights",
+        "peaks": "Adult: Mountains",
+        "clean": "Clean: Simple",
+        "sand": "Clean: Sand",
+        "blueprint": "Clean: Blueprint"
+      }
+    },
+    "phone": {
+      "options": {
+        "none": "No notifications"
+      }
+    },
+    "late": {
+      "options": {
+        "full": "Everything",
+        "half": "Half",
+        "none": "Nothing"
+      }
+    },
+    "warn": {
+      "options": {
+        "0": "Never",
+        "5": "5 min",
+        "10": "10 min",
+        "15": "15 min",
+        "30": "30 min",
+        "60": "60 min"
+      }
     }
   },
   "entity": {
     "sensor": {
-      "money": {
-        "name": "{person} money"
-      },
-      "coins": {
-        "name": "{person} coins"
+      "bank": {
+        "name": "{person} bank"
       },
       "left": {
         "name": "{person} chores left"

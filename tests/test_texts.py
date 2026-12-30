@@ -27,6 +27,8 @@ def js_texts():
     found |= set(re.findall(rf"\[{LIT}, '", re.search(r"const IDEAS = \[(.*?)\];", JS, re.S).group(1)))
     found |= set(re.findall(rf"\[{LIT}, '", re.search(r"const SLOTS = \[(.*?)\];", JS, re.S).group(1)))
     found |= set(re.findall(rf"\[{LIT}, 'mdi", re.search(r"const VIEWS = {(.*?)};", JS).group(1)))
+    looks = re.search(r"const LOOKS = {(.*?)};", JS, re.S).group(1)
+    found |= set(re.findall(rf": \['\w+', {LIT}\]", looks))
     for m in re.finditer(rf"Card, {LIT}, {LIT}\]", JS):
         found |= set(m.groups())
     return found
@@ -72,3 +74,16 @@ def test_language_choice():
     assert tr("da-DK", "Approve") == "Godkend" and tr("sv", "Approve") == "Approve" and tr(None, "Approve") == "Approve"
     assert month_name("da", "2026-05") == "Maj" and month_name("en", "2026-05") == "May"
     assert number("da", 12.5) == "12,5" and number("en", 10.0) == "10"
+
+
+def test_looks_match():
+    """The page, the server and the setup guide know the same looks, three in each group."""
+    from collections import Counter
+
+    from custom_components.skilling.book import THEMES
+
+    page = re.findall(r"(\w+): \['(\w+)', '", re.search(r"const LOOKS = {(.*?)};", JS, re.S).group(1))
+    scenes = re.findall(r"^  (\w+): \(", re.search(r"const SCENES = {(.*?)^};", JS, re.S | re.M).group(1), re.M)
+    guide = json.loads((HERE / "translations" / "en.json").read_text(encoding="utf-8"))["selector"]["look"]["options"]
+    assert {k for k, _ in page} == set(THEMES) == set(guide) == {*scenes, "clean"}
+    assert set(Counter(g for _, g in page).values()) == {3}

@@ -40,9 +40,95 @@ async def family(hass, entry, hass_ws_client):
     return parent
 
 
-async def test_flow(hass):
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["type"] == "form"
+async def answer(hass, result, **steps):
+    """Go through the guide, answering some steps and pressing Next on the others."""
+    seen = []
+    while result["type"] == "form":
+        step = result["step_id"]
+        seen.append(step)
+        assert len(seen) < 30, seen
+        words = result["description_placeholders"]
+        assert int(words["step"]) <= int(words["steps"])
+        given = steps.get(step, {})
+        if isinstance(given, list):
+            given = given.pop(0) if given else {}
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], given)
+        if result["type"] == "form" and result["step_id"] == step and step != "person":
+            return result, seen
+    return result, seen
+
+
+ALL_STEPS = ["currency", "money", "family", "person", "person", "privacy", "children", "time", "tell", "fun"]
+
+
+async def test_the_guide_sets_everything_up(hass, hass_admin_user, hass_read_only_user):
+    for person, name, user in ((ANNA, "Anna", hass_admin_user.id), (EMMA, "Emma", hass_read_only_user.id), (WALL, "Wall", None)):
+        hass.states.async_set(person, "home", {"user_id": user, "friendly_name": name})
+    async_mock_service(hass, "notify", "mobile_app_emma")
+    hass.config.currency = "DKK"
+    assert await async_setup_component(hass, "http", {})
+    start = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result, seen = await answer(
+        hass, start,
+        money={"value": 7}, family={"parents": [ANNA], "children": [EMMA], "screens": [WALL]},
+        person=[{"theme": "nordic"}, {"theme": "arcade", "notify": "mobile_app_emma", "allowance": 50, "trusted": True}],
+        privacy={"family": False}, children={"claim_max": 2}, time={"late": "half", "warn": "30", "reminder": "17:00:00"}, tell={"tell_new": False}, fun={"levels": False},
+    )
+    assert result["type"] == "create_entry" and seen == ALL_STEPS
+    await hass.async_block_till_done()
+    entry = result["result"]
+    book = entry.runtime_data.book
+    assert not entry.data  # the answers live in the book, not in two places
+    emma, s = book.people[EMMA], book.settings
+    assert (emma["theme"], emma["notify"], emma["allowance"], emma["trusted"]) == ("arcade", "mobile_app_emma", 50, True)
+    assert book.is_parent(ANNA) and book.people[ANNA]["theme"] == "nordic" and book.people[WALL]["role"] == "tablet"
+    assert (s["unit"], s["money"], s["value"], s["family"], s["claim_max"], s["late"], s["warn"], s["reminder"], s["tell_new"], s["levels"]) == (
+        "money", "kr", 7, False, 2, "half", 30, "17:00", False, False)
+
+
+async def test_the_guide_asks_for_every_setting():
+    from custom_components.skilling.book import DEFAULT_SETTINGS
+    from custom_components.skilling.config_flow import PAGES
+
+    asked = {k for keys in PAGES.values() for k in keys} | {"unit", "money", "coins", "value", "approve"}
+    assert asked == set(DEFAULT_SETTINGS)
+
+
+async def test_the_guide_refuses_what_cannot_be(hass, hass_admin_user):
+    hass.states.async_set(ANNA, "home", {"user_id": hass_admin_user.id})
+    for step, given, error in (("money", {"money": " "}, {"money": "name_length"}), ("family", {"parents": []}, {"parents": "no_parent"}),
+                               ("family", {"parents": [ANNA], "children": [ANNA]}, {"base": "twice"})):
+        start = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+        result, _ = await answer(hass, start, **{step: given})
+        assert result["step_id"] == step and result["errors"] == error
+        hass.config_entries.flow.async_abort(result["flow_id"])
+
+
+async def test_the_guide_works_without_people(hass):
+    assert await async_setup_component(hass, "http", {})
+    start = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result, seen = await answer(hass, start)
+    assert result["type"] == "create_entry" and "family" not in seen
+
+
+async def test_the_guide_can_run_again(hass, family, entry):
+    book = entry.runtime_data.book
+    book.adjust(EMMA, 30, "")
+    book.set_person(EMMA, allowance=10.0)
+
+    async def again(**steps):
+        start = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id})
+        return (await answer(hass, start, **steps))[0]
+
+    before = book.snapshot()
+    result = await again()
+    assert result["reason"] == "reconfigure_successful" and book.snapshot() == before  # pressing Next all the way changes nothing
+    result = await again(family={"parents": [ANNA], "children": []})
+    assert result["errors"] == {"base": "missing"} and book.people[EMMA]["balance"] == 30
+    hass.config_entries.flow.async_abort(result["flow_id"])
+    result = await again(currency={"unit": "coins"}, coins={"rate": 0.5, "coins": "Stars"}, fun={"cheer": False})
+    assert result["reason"] == "reconfigure_successful"
+    assert (book.people[EMMA]["balance"], book.people[EMMA]["allowance"], book.currency, book.settings["cheer"]) == (60, 20, "Stars", False)
 
 
 async def test_page_and_script(hass, entry, hass_client_no_auth):
@@ -56,14 +142,14 @@ async def test_page_and_script(hass, entry, hass_client_no_auth):
 async def test_child_finishes_parent_approves(hass, family, entry, hass_ws_client, hass_read_only_access_token):
     calls = async_mock_service(hass, "notify", "mobile_app_anna")
     await do(family, "save_person", person=ANNA, notify="mobile_app_anna")
-    await do(family, "save_chore", title="Dishes", value=10, unit="money")
+    await do(family, "save_chore", title="Dishes", value=10)
     child = await hass_ws_client(hass, hass_read_only_access_token)
     await child.send_json_auto_id({"type": "skilling/subscribe"})
     assert (await child.receive_json())["success"]
     data = (await child.receive_json())["event"]
     assert data["me"] == {"person": EMMA, "role": "member", "manage": False, "admin": False} and "notify" not in data
     task = data["tasks"][0]["id"]
-    for action, extra in (("save_chore", {"title": "x"}), ("adjust", {"person": EMMA, "amount": 100, "unit": "money"}), ("settings", {"money": "€"}),
+    for action, extra in (("save_chore", {"title": "x"}), ("adjust", {"person": EMMA, "amount": 100}), ("settings", {"money": "€"}),
                           ("complete", {"task": task, "person": ANNA}), ("save_person", {"person": EMMA, "role": "parent"})):
         await do(child, action, ok=False, **extra)
     await do(child, "complete", task=task)
@@ -71,10 +157,10 @@ async def test_child_finishes_parent_approves(hass, family, entry, hass_ws_clien
     await hass.async_block_till_done()
     assert calls[-1].data["title"] == "Emma finished a chore"
     assert hass.states.get("sensor.skilling_waiting").state == "1"
-    assert hass.states.get("sensor.skilling_emma_money").state == "0.0"
+    assert hass.states.get("sensor.skilling_emma_bank").state == "0.0"
     await do(family, "approve", task=task)
     await hass.async_block_till_done()
-    state = hass.states.get("sensor.skilling_emma_money")
+    state = hass.states.get("sensor.skilling_emma_bank")
     assert state.state == "10.0" and state.attributes["unit_of_measurement"] == "kr"
     await do(child, "undo", ok=False, task=task)
 
@@ -102,20 +188,20 @@ async def test_wall_tablet_ticks_off_but_nothing_else(hass, family, entry, hass_
     await do(wall, "complete", ok=False, task=task)
     await do(wall, "complete", task=task, person=EMMA)
     await do(wall, "approve", ok=False, task=task)
-    await do(wall, "exchange", ok=False, person=EMMA, coins=1)
+    await do(wall, "goal", ok=False, person=EMMA, title="Bike", amount=1)
 
 
 async def test_actions(hass, family, entry):
     async def call(name, **data):
         await hass.services.async_call(DOMAIN, name, data, blocking=True)
 
-    await call("add_chore", title="Trash", value=4, unit="coins", assign="person", people=[EMMA])
+    await call("add_chore", title="Trash", value=4, assign="person", people=[EMMA])
     with pytest.raises(ServiceValidationError):
         await call("approve_chore", title="Trash")
     await call("complete_chore", title="trash")
-    await call("give_bonus", person=EMMA, amount=6, unit="coins")
+    await call("give_bonus", person=EMMA, amount=6)
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.skilling_emma_coins").state == "10.0"
+    assert hass.states.get("sensor.skilling_emma_bank").state == "10.0"
     with pytest.raises(ServiceValidationError):
         await call("add_chore", title="Bad", repeat="weekly")
 
@@ -141,10 +227,10 @@ async def test_midnight_reminder_and_restart(hass, family, entry, freezer):
 
 async def test_leaving_removes_sensors(hass, family, entry):
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.skilling_emma_money")
+    assert hass.states.get("sensor.skilling_emma_bank")
     await do(family, "remove_person", person=EMMA)
     await hass.async_block_till_done()
-    assert not hass.states.get("sensor.skilling_emma_money")
+    assert not hass.states.get("sensor.skilling_emma_bank")
 
 
 async def test_everyone_in_their_own_language(hass, family, entry, hass_ws_client, hass_read_only_access_token, freezer):
@@ -157,7 +243,7 @@ async def test_everyone_in_their_own_language(hass, family, entry, hass_ws_clien
     assert (await child.receive_json())["error"]["message"] == "Det kan kun en forælder"
     await do(family, "save_chore", title="Bed", value=2.5, assign="person", people=[EMMA], repeat="daily", time_from="07:00", time_to="08:00")
     await hass.async_block_till_done()
-    assert (calls[-1].data["title"], calls[-1].data["message"]) == ("Ny pligt", "Bed, værd 2,5 HA Coins")
+    assert (calls[-1].data["title"], calls[-1].data["message"]) == ("Ny pligt", "Bed, værd 2,5 kr")
     day = (dt_util.now() + timedelta(days=1)).replace(hour=0, minute=0, second=2, microsecond=0)
     for hour, minute, title in ((0, 0, "Ny pligt"), (7, 0, "Så er det nu"), (7, 45, "15 minutter tilbage")):
         freezer.move_to(day.replace(hour=hour, minute=minute)); async_fire_time_changed(hass); await hass.async_block_till_done()
@@ -178,7 +264,7 @@ async def test_danish_names(hass, hass_admin_user):
     e.runtime_data.book.set_settings(bank_sensors=True)
     e.runtime_data.changed()
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.skilling_anna_money").attributes["friendly_name"] == "Anna penge"
+    assert hass.states.get("sensor.skilling_anna_bank").attributes["friendly_name"] == "Anna bank"
     assert hass.states.get("sensor.skilling_open").attributes["friendly_name"] == "Ledige pligter"
 
 
@@ -217,17 +303,17 @@ async def test_a_bank_is_private(hass, family, entry, hass_ws_client, hass_read_
     book.set_person("person.noah", theme="teen")
     book.set_person(WALL, role="tablet")
     for person, amount in (("person.noah", 77.25), (EMMA, 12.5)):
-        book.adjust(person, amount, "money", "Secret " + person)
-        book.set_goal(person, "Goal " + person, 999, "money")
-        book.save_chore({"title": "Job", "value": 33.75, "unit": "money", "assign": "person", "people": [person]})
+        book.adjust(person, amount, "Secret " + person)
+        book.set_goal(person, "Goal " + person, 999)
+        book.save_chore({"title": "Job", "value": 33.75, "assign": "person", "people": [person]})
     for task in list(book.tasks.values()):
         book.complete(task["id"], None, approved=True)
-    book.data["statements"].append({"id": "s", "month": "2026-11", "person": "person.noah", "money": 55.5, "coins": 0, "chores": 1, "paid": None})
+    book.data["statements"].append({"id": "s", "month": "2026-11", "person": "person.noah", "amount": 55.5, "chores": 1, "paid": None})
 
     parent = await look(await hass_ws_client(hass))
-    assert parent["people"]["person.noah"]["money"] == 111.0 and parent["statements"]
+    assert parent["people"]["person.noah"]["balance"] == 111.0 and parent["statements"]
     child = await look(await hass_ws_client(hass, hass_read_only_access_token))
-    assert child["people"][EMMA]["money"] == 46.25 and "money" not in child["people"]["person.noah"]
+    assert child["people"][EMMA]["balance"] == 46.25 and "balance" not in child["people"]["person.noah"]
     # nothing about the other bank is in there anywhere, however it's spelled
     assert not [x for x in ("77.25", "33.75}", "111.0", "55.5", "Secret person.noah", "Goal person.noah") if x in str(child)]
     assert [t["value"] for t in child["tasks"] if t["person"] == "person.noah"] == [0]
@@ -235,7 +321,7 @@ async def test_a_bank_is_private(hass, family, entry, hass_ws_client, hass_read_
 
     await do(family, "settings", bank_private=False)
     child = await look(await hass_ws_client(hass, hass_read_only_access_token))
-    assert child["people"]["person.noah"]["money"] == 111.0
+    assert child["people"]["person.noah"]["balance"] == 111.0
     await do(family, "settings", bank_private=True, family=False)
     child = await look(await hass_ws_client(hass, hass_read_only_access_token))
     assert child["people"]["person.noah"]["hidden"] and {t["person"] for t in child["tasks"]} == {EMMA}
@@ -245,7 +331,7 @@ async def test_bank_sensors_are_a_choice(hass, family):
     for on in (True, False, True):
         await do(family, "settings", bank_sensors=on)
         await hass.async_block_till_done()
-        assert (hass.states.get("sensor.skilling_emma_money") is not None) is on
+        assert (hass.states.get("sensor.skilling_emma_bank") is not None) is on
         assert hass.states.get("sensor.skilling_emma_left")
 
 
@@ -257,7 +343,7 @@ async def test_parents_decide_what_children_can_do(hass, family, entry, hass_ws_
     a, b, c = book.tasks
     await do(family, "settings", looks=False, claim_max=1, open_max=1, goals=False)
     await do(child, "theme", ok=False, person=EMMA, theme="teen")
-    await do(child, "goal", ok=False, person=EMMA, title="Bike", amount=1, unit="money")
+    await do(child, "goal", ok=False, person=EMMA, title="Bike", amount=1)
     await do(child, "claim", task=a, person=EMMA)
     await do(child, "claim", ok=False, task=b, person=EMMA)
     await do(child, "complete", task=a)
@@ -280,6 +366,6 @@ async def test_notifications_can_be_turned_off(hass, family, entry):
     await do(family, "save_person", person=EMMA, notify="mobile_app_emma")
     for on, count in ((False, 0), (True, 1)):
         await do(family, "settings", tell_bonus=on)
-        await do(family, "adjust", person=EMMA, amount=1, unit="money")
+        await do(family, "adjust", person=EMMA, amount=1)
         await hass.async_block_till_done()
         assert len(calls) == count

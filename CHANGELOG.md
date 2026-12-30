@@ -2,6 +2,16 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.0b1
+
+- **15 looks**, three for each age, with moving scenery, their own coins and live previews when you choose
+- **Money or coins, not both.** The family picks one, and each person has one balance. A bank that had both is joined into one, using what a coin was worth, or 1 to 1 if that wasn't set. You can still switch later, and everyone keeps what they have
+- **A setup guide** when you add Skilling, through every setting. Run it again with **Reconfigure** on the integration
+- **What's new** at the top of Manage
+- Coins stay inside the jar
+
+If you use Skilling in automations: `unit` is gone from `skilling.add_chore` and `skilling.give_bonus`, and the sensors `_money` and `_coins` are now one, `sensor.skilling_<person>_bank`.
+
 ## 0.2.0b0
 
 The first public beta. Please [tell what doesn't work](https://github.com/TheRealBatBro/Skilling/issues).

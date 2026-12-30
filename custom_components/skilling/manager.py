@@ -15,7 +15,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .book import COINS, MONEY, OPEN, PENDING, ROLE_TABLET, Book, ChoreError
+from .book import MONEY, OPEN, PENDING, ROLE_TABLET, Book, ChoreError
 from .const import APPROVE_ACTION, DOMAIN, EVENT, PANEL_URL, SIGNAL
 from .texts import DA, month_name, number, tr
 
@@ -57,6 +57,11 @@ class Manager:
             self.hass.bus.async_listen("mobile_app_notification_action", self._pressed),
         ]
         self.book.roll()
+        self.changed()
+
+    @callback
+    def begin(self, answers: dict[str, Any]) -> None:
+        self.book.begin(answers)
         self.changed()
 
     @callback
@@ -159,9 +164,9 @@ class Manager:
     def language(self, person: str | None) -> str:
         return self.book.people.get(person or "", {}).get("lang") or self.hass.config.language
 
-    def worth(self, person: str, amount: float, unit: str) -> str:
+    def worth(self, person: str, amount: float) -> str:
         """An amount, written the way this reader writes it."""
-        return f"{number(self.language(person), amount)} {self.book.data['settings'][unit]}"
+        return f"{number(self.language(person), amount)} {self.book.currency}"
 
     def _notify(self, kind: str, data: dict[str, Any]) -> None:
         if not self.book.settings.get(TELL.get(kind, ""), True):
@@ -171,7 +176,7 @@ class Manager:
         tag = f"skilling-{task.get('id')}"
 
         def about(reader: str) -> dict[str, Any]:
-            return {"title": task["title"], "value": self.worth(reader, task["value"], task["unit"])}
+            return {"title": task["title"], "value": self.worth(reader, task["value"])}
 
         def worded(reader: str) -> str:
             return "{title}, worth {value}" if task["value"] else "{title}"
@@ -190,12 +195,13 @@ class Manager:
             self._send(person, "New chore", worded(person), tag, about(person))
         elif kind == "adjusted" and data["amount"] > 0:
             self._send(person, "You got a bonus", "{value} for {reason}" if data["text"] else "{value}", "skilling-bonus",
-                       {"value": self.worth(person, data["amount"], data["unit"]), "reason": data["text"]})
+                       {"value": self.worth(person, data["amount"]), "reason": data["text"]})
         elif kind == "redeemed":
             for parent in self.book.parents_of(person):
                 self._send(parent, "{name} picked a reward", "{title} for {value}", f"skilling-{data['claim']['id']}",
-                           {"name": name, "title": data["claim"]["title"], "value": self.worth(parent, data["claim"]["cost"], COINS)})
+                           {"name": name, "title": data["claim"]["title"], "value": self.worth(parent, data["claim"]["cost"])})
         elif kind == "statement":
+            cash = self.book.settings["unit"] == MONEY
             mine: dict[str, list[dict[str, Any]]] = {}
             for row in data["statements"]:
                 for parent in self.book.parents_of(row["person"]):
@@ -203,11 +209,11 @@ class Manager:
             for parent, rows in mine.items():
                 language = self.language(parent)
                 lines = [
-                    tr(language, "{name}: {money} and {coins} for {count} chores", self.words, name=self.name(r["person"]), money=self.worth(parent, r["money"], MONEY),
-                       coins=self.worth(parent, r["coins"], COINS), count=r["chores"])
+                    tr(language, "{name}: {value} for {count} chores", self.words, name=self.name(r["person"]),
+                       value=self.worth(parent, r["amount"]), count=r["chores"])
                     for r in rows
                 ]
-                self._send(parent, "{month} is ready to pay", "{lines}", "skilling-month",
+                self._send(parent, "{month} is ready to pay" if cash else "{month} is over", "{lines}", "skilling-month",
                            {"month": month_name(language, data["month"]), "lines": "\n".join(lines)}, path=f"/{PANEL_URL}/family")
 
     def _service(self, person: str | None) -> str | None:

@@ -19,12 +19,11 @@ from .manager import Manager
 @dataclass(frozen=True, kw_only=True)
 class PersonSensor(SensorEntityDescription):
     value: Callable[[dict[str, Any]], float | int]
-    unit: str | None = None  # a setting that names the currency
+    bank: bool = False
 
 
 PERSON_SENSORS = (
-    PersonSensor(key="money", icon="mdi:cash", unit="money", state_class=SensorStateClass.TOTAL, value=lambda p: p["money"]),
-    PersonSensor(key="coins", icon="mdi:hand-coin", unit="coins", state_class=SensorStateClass.TOTAL, value=lambda p: p["coins"]),
+    PersonSensor(key="bank", icon="mdi:piggy-bank", bank=True, state_class=SensorStateClass.TOTAL, value=lambda p: p["balance"]),
     PersonSensor(key="left", icon="mdi:format-list-checks", value=lambda p: p["left"]),
 )
 
@@ -39,7 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SkillingEntry, async_add
     def follow() -> None:
         """Sensors come and go with the people in the book, and with the choice to show their banks."""
         banks = manager.book.settings["bank_sensors"]
-        now = {f"{person}_{d.key}": (person, d) for person in sorted(manager.book.earners()) for d in PERSON_SENSORS if banks or not d.unit}
+        now = {f"{person}_{d.key}": (person, d) for person in sorted(manager.book.earners()) for d in PERSON_SENSORS if banks or not d.bank}
         registry = er.async_get(hass)
         for old in er.async_entries_for_config_entry(registry, entry.entry_id):
             if old.unique_id.startswith("person.") and old.unique_id not in now:
@@ -81,8 +80,7 @@ class PersonBankSensor(SkillingSensor):
 
     @property
     def native_unit_of_measurement(self) -> str | None:
-        unit = self.entity_description.unit
-        return self.manager.book.data["settings"][unit] if unit else None
+        return self.manager.book.currency if self.entity_description.bank else None
 
     @property
     def native_value(self) -> float | int:
@@ -101,7 +99,7 @@ class PersonBankSensor(SkillingSensor):
             if book.settings["family"]:  # otherwise the list is between them and the parents
                 attributes["chores"] = [t["title"] for t in book.tasks.values() if t["person"] == self.person and t["status"] == "open" and (t["due"] or today) <= today]
             return attributes
-        return {"person": self.person, "this_month": figures[f"month_{key}"]}
+        return {"person": self.person, "this_month": figures["month_sum"]}
 
 
 class CountSensor(SkillingSensor):

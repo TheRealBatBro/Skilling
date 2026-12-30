@@ -1,13 +1,147 @@
 {
   "config": {
     "step": {
-      "user": {
-        "title": "Skilling",
-        "description": "Tilføjer Skilling til sidebjælken: pligter og lommepenge for familien. Du vælger personer, valuta og pligter der."
+      "currency": {
+        "title": "Velkommen til Skilling",
+        "description": "Trin {step} af {steps}. Guiden går alle indstillinger igennem. De kan alle ændres senere. Først: hvad bruger familien til pligter, banker og belønninger?",
+        "data": {
+          "unit": "Penge eller mønter"
+        }
+      },
+      "money": {
+        "title": "Penge",
+        "description": "Trin {step} af {steps}.",
+        "data": {
+          "money": "Valuta",
+          "rate": "Hvad var én mønt værd?",
+          "value": "En ny pligt er værd",
+          "approve": "Nye pligter skal godkendes af en forælder"
+        },
+        "data_description": {
+          "money": "Vises ved alle beløb, fx kr eller €.",
+          "rate": "Alt regnes om til denne pris, så alle beholder det, de har.",
+          "value": "Hvad beløbet starter på, når du tilføjer en pligt."
+        }
+      },
+      "coins": {
+        "title": "Mønter",
+        "description": "Trin {step} af {steps}.",
+        "data": {
+          "coins": "Hvad hedder mønterne?",
+          "rate": "Hvad er én mønt værd i de gamle penge?",
+          "value": "En ny pligt er værd",
+          "approve": "Nye pligter skal godkendes af en forælder"
+        },
+        "data_description": {
+          "rate": "Alt regnes om til denne pris, så alle beholder det, de har.",
+          "value": "Hvad beløbet starter på, når du tilføjer en pligt."
+        }
+      },
+      "family": {
+        "title": "Hvem er med i familien?",
+        "description": "Trin {step} af {steps}. Forældre tilføjer pligter, godkender dem og udbetaler.",
+        "data": {
+          "parents": "Forældre",
+          "children": "Børn",
+          "screens": "Fælles skærme"
+        },
+        "data_description": {
+          "screens": "Fx en tablet på væggen. Den kan krydse pligter af for alle."
+        }
+      },
+      "person": {
+        "title": "{name}",
+        "description": "Trin {step} af {steps}.",
+        "data": {
+          "theme": "Stil",
+          "notify": "Send notifikationer til",
+          "allowance": "Faste lommepenge hver måned, i {unit}",
+          "trusted": "Betroet: pligter tæller uden godkendelse",
+          "parents": "Hvem godkender og betaler?"
+        },
+        "data_description": {
+          "theme": "Siden viser alle stilarter, og stilen kan altid skiftes der.",
+          "parents": "Ingen valgt betyder alle forældre."
+        }
+      },
+      "privacy": {
+        "title": "Hvem kan se hvad",
+        "description": "Trin {step} af {steps}.",
+        "data": {
+          "bank_private": "En bank kan kun ses af ejeren og forældrene",
+          "family": "Børn kan se, hvordan det går de andre",
+          "bank_sensors": "Lav sensorer af saldoerne"
+        },
+        "data_description": {
+          "bank_sensors": "Alle, der kan logge ind i Home Assistant, kan læse en sensor, også når banker er private."
+        }
+      },
+      "children": {
+        "title": "Hvad børn må",
+        "description": "Trin {step} af {steps}.",
+        "data": {
+          "looks": "Vælge deres egen stil",
+          "undo": "Fortryde en pligt, de har krydset af",
+          "early": "Klare en pligt før tid",
+          "goals": "Spare op til et mål",
+          "shop": "Købe i belønningsbutikken",
+          "claim": "Gemme en ledig pligt til sig selv",
+          "claim_max": "Gemt ad gangen, højst",
+          "open_max": "Ledige pligter om dagen, højst"
+        },
+        "data_description": {
+          "claim_max": "0 for ingen grænse.",
+          "open_max": "0 for ingen grænse."
+        }
+      },
+      "time": {
+        "title": "Tid og sene pligter",
+        "description": "Trin {step} af {steps}.",
+        "data": {
+          "late": "En pligt, der klares for sent, giver",
+          "carry": "Behold gentagne pligter, der ikke blev gjort, til næste gang de kommer",
+          "warn": "Mind om det, før et tidsrum slutter",
+          "reminder": "Mind alle om resterende pligter klokken"
+        },
+        "data_description": {
+          "reminder": "Tom for aldrig."
+        }
+      },
+      "tell": {
+        "title": "Notifikationer",
+        "description": "Trin {step} af {steps}. De første fire går til personen, de sidste to til forældrene.",
+        "data": {
+          "tell_new": "En ny pligt",
+          "tell_start": "Et tidsrum begynder",
+          "tell_answer": "En pligt er godkendt eller sendt tilbage",
+          "tell_bonus": "En bonus",
+          "tell_waiting": "En pligt at godkende eller en belønning at give",
+          "tell_month": "Månedens regnskab"
+        }
+      },
+      "fun": {
+        "title": "Sjov og bevægelse",
+        "description": "Trin {step} af {steps}. Så er alt klar. Åbn Skilling i sidebjælken, og tilføj den første pligt.",
+        "data": {
+          "levels": "Niveauer",
+          "streaks": "Dage i træk",
+          "ranking": "Sortér familien efter flest pligter i måneden",
+          "cheer": "Fejr nye niveauer, mål og en tom liste",
+          "motion": "Baggrunde i bevægelse"
+        }
       }
     },
+    "error": {
+      "name_length": "Skriv et navn: op til 12 tegn for penge, 24 for mønter",
+      "rate": "Skriv, hvad én mønt er værd",
+      "no_parent": "Vælg mindst én forælder",
+      "twice": "En person er valgt to steder",
+      "missing": "Alle, der har en bank, skal være med. Fjern i stedet personer under Styr i Skilling"
+    },
     "abort": {
-      "single_instance_allowed": "Skilling er allerede sat op."
+      "single_instance_allowed": "Skilling er allerede sat op.",
+      "reconfigure_successful": "Gemt. Alle skærme er opdateret.",
+      "not_running": "Skilling kører ikke. Start den først, og prøv igen."
     }
   },
   "services": {
@@ -30,10 +164,6 @@
         "value": {
           "name": "Værdi",
           "description": "Hvad den er værd."
-        },
-        "unit": {
-          "name": "Betales i",
-          "description": "Penge eller mønter."
         },
         "assign": {
           "name": "Hvem",
@@ -107,7 +237,7 @@
     },
     "give_bonus": {
       "name": "Giv bonus",
-      "description": "Sætter penge eller mønter ind i en persons bank. Et negativt beløb tager dem ud.",
+      "description": "Sætter et beløb ind i en persons bank. Et negativt beløb tager dem ud.",
       "fields": {
         "person": {
           "name": "Person",
@@ -116,10 +246,6 @@
         "amount": {
           "name": "Beløb",
           "description": "Hvor meget."
-        },
-        "unit": {
-          "name": "Betales i",
-          "description": "Penge eller mønter."
         },
         "text": {
           "name": "Begrundelse",
@@ -131,8 +257,8 @@
   "selector": {
     "unit": {
       "options": {
-        "money": "Penge",
-        "coins": "Mønter"
+        "money": "Penge, fx kr eller €",
+        "coins": "Vores egne mønter"
       }
     },
     "assign": {
@@ -151,15 +277,53 @@
         "monthly": "Hver måned",
         "interval": "Med få dages mellemrum"
       }
+    },
+    "look": {
+      "options": {
+        "tots": "Små børn: Himmel",
+        "meadow": "Små børn: Blomstereng",
+        "space": "Små børn: Rummet",
+        "kids": "Større børn: Under havet",
+        "jungle": "Større børn: Jungle",
+        "arcade": "Større børn: Arkade",
+        "teen": "Teenager: Glød",
+        "sunset": "Teenager: Solnedgang",
+        "city": "Teenager: Storby",
+        "adult": "Voksen: Have",
+        "nordic": "Voksen: Nordlys",
+        "peaks": "Voksen: Bjerge",
+        "clean": "Enkel: Ren",
+        "sand": "Enkel: Sand",
+        "blueprint": "Enkel: Tegning"
+      }
+    },
+    "phone": {
+      "options": {
+        "none": "Ingen notifikationer"
+      }
+    },
+    "late": {
+      "options": {
+        "full": "Alt",
+        "half": "Halvdelen",
+        "none": "Intet"
+      }
+    },
+    "warn": {
+      "options": {
+        "0": "Aldrig",
+        "5": "5 min",
+        "10": "10 min",
+        "15": "15 min",
+        "30": "30 min",
+        "60": "60 min"
+      }
     }
   },
   "entity": {
     "sensor": {
-      "money": {
-        "name": "{person} penge"
-      },
-      "coins": {
-        "name": "{person} mønter"
+      "bank": {
+        "name": "{person} bank"
       },
       "left": {
         "name": "{person} pligter tilbage"

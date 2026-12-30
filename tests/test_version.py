@@ -18,3 +18,8 @@ def test_changelog_is_newest_first():
     listed = re.findall(r"^## (\S+)$", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.M)
     assert listed[0] == VERSION
     assert listed == sorted(listed, key=AwesomeVersion, reverse=True)
+
+
+def test_whats_new_is_about_this_version():
+    page = (ROOT / "custom_components" / "skilling" / "frontend" / "skilling.js").read_text(encoding="utf-8")
+    assert re.search(r"const NEWS = '(.+?)';", page).group(1) == VERSION

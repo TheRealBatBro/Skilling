@@ -2,6 +2,10 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.0b4
+
+- On a phone, the tabs on Manage, the people on Everyone and the folded headings slide in like the rest of the page
+
 ## 0.2.0b3
 
 - On a phone, the menu is no longer behind the phone's own buttons

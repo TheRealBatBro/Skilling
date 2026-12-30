@@ -811,7 +811,7 @@ class Base extends HTMLElement {
   // things arrive one after another when a screen opens; from the side when it replaces another
   enter(dx = 0) {
     if (calm()) return;
-    const parts = [...this._app.querySelectorAll('.top>*,h1,.hero .stat,.level,.jarbtn,.sec>header,.list>*,.tile,.box,.empty,.sum,.acts .btn,.people>.sec>.row,.hd,.lookb')].filter((e) => !e.closest('dialog') && e.offsetParent && e.getBoundingClientRect().top < innerHeight);
+    const parts = [...this._app.querySelectorAll('.top>*,h1,.hero .stat,.level,.jarbtn,.sec>header,.list>*,.tile,.box,.empty,.sum,.acts .btn,.people>.sec>.row,.tabs,.sec>.fold,.sec>.btn,.hd,.lookb')].filter((e) => !e.closest('dialog') && e.offsetParent && e.getBoundingClientRect().top < innerHeight);
     parts.forEach((e, i) => e.animate([{ opacity: 0, transform: dx ? `translateX(${dx}px)` : 'translateY(34px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: dx ? 420 : 560, delay: Math.min(i, 16) * (dx ? 14 : 34), easing: dx ? 'cubic-bezier(.2,0,0,1)' : 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' }));
   }
 
@@ -859,7 +859,7 @@ class Base extends HTMLElement {
 }
 
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
-const NEWS = '0.2.0b3';
+const NEWS = '0.2.0b4';
 const VIEWS = { today: ['Today', 'mdi:checkbox-marked-circle-auto-outline'], bank: ['Bank', 'mdi:piggy-bank-outline'], family: ['Family', 'mdi:account-group-outline'], manage: ['Manage', 'mdi:tune-variant'] };
 class Panel extends Base {
   static css = `

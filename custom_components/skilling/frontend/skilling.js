@@ -1823,7 +1823,7 @@ class ApproveCard extends Card {
 class AppCard extends Panel {
   // the page adapts to the screen, the card to the room it's given
   static css = Panel.css.replace(/@media \((m\w+-width:\d+px)\)/g, '@container skilling-app ($1)') + `
-:host{position:relative;margin:0;height:var(--app-h);min-height:min(420px,100dvh);border-radius:var(--ha-card-border-radius,24px);container:skilling-app/inline-size}
+:host{--sh:var(--app-h);position:relative;margin:0;height:var(--app-h);min-height:min(420px,100dvh);border-radius:var(--ha-card-border-radius,24px);container:skilling-app/inline-size}
 .app:not(.layer){--safe-area-inset-top:0px;--safe-area-inset-bottom:0px}
 main{overscroll-behavior:contain}
 .snack{position:absolute;max-width:calc(100% - 32px);bottom:80px}

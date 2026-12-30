@@ -2,6 +2,11 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.0b7
+
+- A card with the whole app, `custom:skilling-app-card`: every page, with its own menu. Put it in a pop-up on a dashboard in kiosk mode, and nobody needs the rest of Home Assistant to get to Skilling
+- On a dashboard you had scrolled down, a card's pop-up could open partly outside the screen. It now always opens in view
+
 ## 0.2.0b6
 
 - 35 new looks, so there are ten for each age, all with moving scenery in light and dark

@@ -45,12 +45,13 @@ Give a tablet the role *Shared screen* and open `/skilling/today/all`. Tap a cho
 
 ## On your dashboards
 
-Five cards, ready in the card picker. No resources to add.
+Six cards, ready in the card picker. No resources to add.
 
 <p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/cards.webp" alt="Skilling cards on a dashboard"></p>
 
 | Card | Shows |
 |---|---|
+| **The whole app** `custom:skilling-app-card` | Every page, with its own menu. Options `page` (`today`, `bank`, `family` or `manage`) and `height` |
 | **My list** `custom:skilling-today-card` | One person's chores for today. Options `person`, `look`, `show_open` |
 | **Savings jar** `custom:skilling-bank-card` | The jar, the bank and the goal. Options `person`, `look` |
 | **Up for grabs** `custom:skilling-open-card` | Chores anyone can take. Option `look` |
@@ -58,6 +59,16 @@ Five cards, ready in the card picker. No resources to add.
 | **To approve** `custom:skilling-approve-card` | What a parent needs to approve or pay. Hidden for everyone else |
 
 Without `person`, a card shows whoever is looking. `look` is `tots`, `kids`, `teen`, `adult` or `clean`.
+
+**Kiosk mode:** the whole app keeps people on the dashboard, while the other cards open the Skilling page when you tap a name or a jar. Put it in a pop-up, here with Bubble Card, and open it with a button that goes to `#skilling`:
+
+```yaml
+type: custom:bubble-card
+card_type: pop-up
+hash: "#skilling"
+cards:
+  - type: custom:skilling-app-card
+```
 
 ## Install
 

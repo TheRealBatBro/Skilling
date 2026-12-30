@@ -597,6 +597,8 @@ dialog::backdrop{background:rgba(0,0,0,.5);animation:fade .3s}
 @keyframes fade{from{opacity:0}}
 .sheet{display:grid;gap:20px;padding:0 24px 16px;overflow:auto;grid-template-columns:minmax(0,1fr)}
 dialog{touch-action:pan-y}
+/* kept in the window, also when the dashboard behind it is scrolled */
+dialog,.sky~dialog{position:fixed}
 dialog:before{content:"";flex:none;width:36px;height:4px;border-radius:2px;background:var(--mute);opacity:.6;margin:12px auto}
 .bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 24px calc(16px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));flex:none}
 .bar .danger{margin-right:auto}
@@ -1188,6 +1190,7 @@ class Base extends HTMLElement {
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
 // What each version added, newest first. Every version needs a line of its own here; a test checks it.
 const ADDED = [
+  ['0.2.0b7', 'mdi:view-dashboard-outline', 'The whole app on a dashboard', 'A new card holds every page, for a pop-up or a screen on the wall'],
   ['0.2.0b6', 'mdi:palette', '50 looks', 'Ten for each age. Meet the ninja cats, the capybaras and the sock that got away'],
   ['0.2.0b6', 'mdi:piggy-bank-outline', 'No bank for parents', 'Parents do chores without being paid for them, unless you turn their bank on under Settings'],
   ['0.2.0b5', 'mdi:refresh', 'Always the latest', 'After an update, open pages renew themselves'],
@@ -1344,6 +1347,7 @@ nav .n{flex:none}
     this._shown = key;
   }
   get phone() { return this._small.matches; }
+  get wide() { return innerWidth >= 900; }
   // a part that's folded on a phone and always open elsewhere
   fold(key, title, n, body) {
     if (!this.phone) return this.sec(title, body);
@@ -1391,7 +1395,7 @@ nav .n{flex:none}
     const seg = this.parts[1] && this.free ? '/' + this.parts[1] : '';
     return `<main><div class="wrap">${this[v](theme)}</div></main>
       <nav aria-label="Skilling">${Object.entries(VIEWS).filter(([k]) => this.shows(k)).map(([k, [n, i]]) => `<button class="n" data-do="go" data-path="/skilling/${k}${k === 'today' || k === 'bank' ? seg : ''}"${k === v || (v === 'translate' && k === 'manage') ? ' aria-current="page"' : ''}><span>${icon(i)}</span>${h(n)}${k === 'family' && wait ? `<em>${wait}</em>` : ''}</button>`).join('')}
-      ${this.me.manage && (innerWidth < 900 || v === 'today' || v === 'manage') ? `<button class="fab clip" data-do="newChore" aria-label="${h('Add a chore')}">${icon('mdi:plus')}</button>` : ''}</nav>`;
+      ${this.me.manage && (!this.wide || v === 'today' || v === 'manage') ? `<button class="fab clip" data-do="newChore" aria-label="${h('Add a chore')}">${icon('mdi:plus')}</button>` : ''}</nav>`;
   }
   menu() { return this._narrow || this._hass.dockedSidebar === 'always_hidden' ? `<button class="ib" data-do="menu" aria-label="${h('Open the Home Assistant menu')}">${icon('mdi:menu')}</button>` : ''; }
   do_menu() { this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })); }
@@ -1426,7 +1430,7 @@ nav .n{flex:none}
       ${later.length ? this.fold('later', h('Coming up'), later.length, this.list(later, { plain: 1 })) : ''}
       ${done.length ? this.fold('done', h('Done today'), done.length, this.list(done, { plain: 1 })) : ''}`;
   }
-  do_unfold(x) { if (this.now(x.p).length) { this._open[x.p] = !(this._open[x.p] ?? this.d.tasks.filter((t) => t.status === 'open' && this.phase(t) !== 'ahead').length < 6); this.draw(); } else go(this.to('today', x.p)); }
+  do_unfold(x) { if (this.now(x.p).length) { this._open[x.p] = !(this._open[x.p] ?? this.d.tasks.filter((t) => t.status === 'open' && this.phase(t) !== 'ahead').length < 6); this.draw(); } else this.do_go({ path: this.to('today', x.p) }); }
   everyone() {
     const people = this.earners.filter((p) => this.mine(p).length || this.waiting(p).length || this.finished(p).length || this.person(p).role === 'member'), grabs = this.grabs().filter((x) => this.phase(x) !== 'ahead'), left = this.d.tasks.filter((x) => x.status === 'open' && this.phase(x) !== 'ahead').length;
     return `${this.top('today', true)}<h1>${left ? esc(tn(left, '{n} chore left at home', '{n} chores left at home')) : h('The house is done for today')}</h1>
@@ -1573,7 +1577,7 @@ nav .n{flex:none}
   }
   do_role(x) { this._pick[x.p] = { role: x.v, theme: { member: 'kids', tablet: 'clean' }[x.v] || 'adult' }; this.draw(); }
   do_roleLook(x) { this._pick[x.p].theme = x.v; this.draw(); }
-  do_begin() { this.run('setup', { people: Object.entries(this._pick).filter(([, x]) => x.role).map(([person, x]) => ({ person, ...x })) }).then((ok) => ok && go('/skilling/manage')); }
+  do_begin() { this.run('setup', { people: Object.entries(this._pick).filter(([, x]) => x.role).map(([person, x]) => ({ person, ...x })) }).then((ok) => ok && this.do_go({ path: '/skilling/manage' })); }
 
   // ── sheets ─────────────────────────────────────────────────────────────
   chip(k, v, label, on, act = 'set', more = '', cls = '') { return `<button type="button" class="chip ${cls}" data-do="${act}" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}" ${more}>${label}</button>`; }
@@ -1814,9 +1818,49 @@ class ApproveCard extends Card {
   }
 }
 
+// the whole page as a card: it finds its own way around, so a dashboard in kiosk mode never has to be left
+class AppCard extends Panel {
+  // the page adapts to the screen, the card to the room it's given
+  static css = Panel.css.replace(/@media \((m\w+-width:\d+px)\)/g, '@container skilling-app ($1)') + `
+:host{position:relative;margin:0;height:var(--app-h);min-height:min(420px,100dvh);border-radius:var(--ha-card-border-radius,24px);container:skilling-app/inline-size}
+.app:not(.layer){--safe-area-inset-top:0px;--safe-area-inset-bottom:0px}
+main{overscroll-behavior:contain}
+.snack{position:absolute;max-width:calc(100% - 32px);bottom:80px}
+@container skilling-app (min-width:900px){.snack{bottom:28px}}
+`;
+  static getConfigForm() {
+    return {
+      schema: [{ name: 'page', selector: { select: { mode: 'dropdown', options: Object.entries(VIEWS).map(([value, [n]]) => ({ value, label: t(n) })) } } }, { name: 'height', selector: { text: {} } }],
+      computeLabel: (s) => ({ page: t('Start page'), height: t('Height, such as 600px (empty: fills a pop-up)') })[s.name],
+    };
+  }
+  static getStubConfig() { return {}; }
+  setConfig(c) {
+    this._config = c || {};
+    this.style.setProperty('--app-h', /^[\w.%()+\-*/, ]+$/.test(c?.height || '') ? c.height : 'calc(100dvh - 120px)');
+    this._path = '/' + (VIEWS[c?.page] ? c.page : 'today');
+    this.draw();
+  }
+  getCardSize() { return 12; }
+  getGridOptions() { return { columns: 'full', min_columns: 6 }; }
+  connectedCallback() { super.connectedCallback(); this._room.observe(this); }
+  fit() {
+    const w = this.clientWidth, was = [this.phone, this.wide];
+    // a closed pop-up has no width
+    if (!w || w === this._w) return;
+    this._w = w;
+    if (was[0] !== this.phone || was[1] !== this.wide) this.draw();
+  }
+  get phone() { return (this._w || 400) < 720; }
+  get wide() { return this._w >= 900; }
+  menu() { return ''; }
+  do_go(x) { if (x.path.startsWith('/skilling')) this.route = { path: x.path.slice(9) || '/today' }; else go(x.path); }
+}
+
 const define = (name, cls) => { if (!customElements.get(name)) customElements.define(name, cls); };
 define('skilling-panel', Panel);
-[['today', TodayCard, 'Skilling: my list', 'One person’s chores for today, with a tick for each'],
+[['app', AppCard, 'Skilling: the whole app', 'Every page in one card, for a pop-up or a screen on the wall'],
+  ['today', TodayCard, 'Skilling: my list', 'One person’s chores for today, with a tick for each'],
   ['bank', BankCard, 'Skilling: savings jar', 'The jar that fills up, the bank and the savings goal'],
   ['open', OpenCard, 'Skilling: up for grabs', 'Open chores anyone can take'],
   ['family', FamilyCard, 'Skilling: the family', 'How far everyone is today'],

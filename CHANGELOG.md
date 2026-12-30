@@ -2,6 +2,12 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.0b3
+
+- On a phone, the menu is no longer behind the phone's own buttons
+- Much less scrolling on a phone: Manage has tabs, people and finished chores fold, the bank starts with the latest history, and everything is tighter
+- On a phone, the + is in the menu, so it no longer covers a chore
+
 ## 0.2.0b2
 
 - Coins are simply called coins, in each person's language, unless you give them a name of your own

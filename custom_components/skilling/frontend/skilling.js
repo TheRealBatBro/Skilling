@@ -434,7 +434,7 @@ dialog::backdrop{background:rgba(0,0,0,.5);animation:fade .3s}
 .sheet{display:grid;gap:20px;padding:0 24px 16px;overflow:auto;grid-template-columns:minmax(0,1fr)}
 dialog{touch-action:pan-y}
 dialog:before{content:"";flex:none;width:36px;height:4px;border-radius:2px;background:var(--mute);opacity:.6;margin:12px auto}
-.bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 24px calc(16px + env(safe-area-inset-bottom));flex:none}
+.bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 24px calc(16px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));flex:none}
 .bar .danger{margin-right:auto}
 @media(min-width:720px){dialog{margin:auto;border-radius:32px;max-height:86dvh}@keyframes up{from{transform:scale(.92);opacity:0}}dialog:before{visibility:hidden;margin:6px}}
 .oops{margin:0;padding:12px 24px 0;color:var(--bad);font-weight:600}
@@ -453,7 +453,7 @@ textarea.in{resize:vertical;min-height:76px}
 
 /* message with undo */
 .app.layer{background:none;container-type:normal;position:static}
-.snack{position:fixed;z-index:20;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:8px;width:max-content;max-width:min(560px,calc(100vw - 32px));min-height:52px;padding:6px 8px 6px 20px;border-radius:18px;background:var(--ink);color:var(--bg);font-weight:500;animation:pop .45s var(--spring)}
+.snack{position:fixed;z-index:20;left:50%;bottom:calc(24px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));translate:-50% 0;display:flex;align-items:center;gap:8px;width:max-content;max-width:min(560px,calc(100vw - 32px));min-height:52px;padding:6px 8px 6px 20px;border-radius:18px;background:var(--ink);color:var(--bg);font-weight:500;animation:pop .45s var(--spring)}
 .snack .btn{color:inherit;text-decoration:underline;text-underline-offset:4px;min-height:44px;white-space:nowrap}
 @keyframes pop{from{transform:translateY(80px) scale(.9);opacity:0}}
 
@@ -859,21 +859,21 @@ class Base extends HTMLElement {
 }
 
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
-const NEWS = '0.2.0b2';
+const NEWS = '0.2.0b3';
 const VIEWS = { today: ['Today', 'mdi:checkbox-marked-circle-auto-outline'], bank: ['Bank', 'mdi:piggy-bank-outline'], family: ['Family', 'mdi:account-group-outline'], manage: ['Manage', 'mdi:tune-variant'] };
 class Panel extends Base {
   static css = `
-:host{height:100vh;height:100dvh;overflow:hidden}
+:host{height:100vh;height:100dvh;overflow:hidden;margin:calc(-1*var(--pt,0px)) 0 calc(-1*var(--pb,0px))}
 .app{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;transition:background .6s}
 .app.layer{display:block;height:0}
 main{overflow:auto;overflow-x:clip;padding:0 16px 120px;position:relative;z-index:1;grid-row:1}
 .sky{grid-area:1/1/-1/-1;position:absolute}
-@media (max-width:899px){.sky{bottom:calc(76px + env(safe-area-inset-bottom))}}
+@media (max-width:899px){.sky{bottom:calc(58px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}}
 .wrap{display:grid;gap:28px;max-width:1180px;margin:0 auto;grid-template-columns:minmax(0,1fr)}
-.top{display:flex;align-items:center;gap:8px;min-height:64px;padding-top:env(safe-area-inset-top)}
+.top{display:flex;align-items:center;gap:8px;min-height:64px;padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px))}
 .top .who{flex:1;min-width:0}
 .top h1{padding:16px 0}
-nav{position:relative;display:flex;justify-content:center;gap:4px;padding:10px 8px calc(12px + env(safe-area-inset-bottom));background:var(--surf);z-index:3!important}
+nav{position:relative;display:flex;justify-content:center;gap:4px;padding:10px 8px calc(12px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));background:var(--surf);z-index:3!important}
 nav .n{flex:1;max-width:132px;display:grid;justify-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--mute);position:relative}
 nav .n span{display:grid;place-items:center;width:60px;height:34px;border-radius:17px;position:relative}
 nav .n span:before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--pc);transform:scaleX(.3);opacity:0;transition:transform .4s var(--spring),opacity .15s}
@@ -883,7 +883,7 @@ nav .n[aria-current]{color:var(--ink)}nav .n[aria-current] span{color:var(--on-p
 nav em{position:absolute;right:8px;top:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--acc);color:var(--on-acc);font:700 12px/20px var(--font);text-align:center;animation:pop .5s var(--spring)}
 .fab{position:absolute;right:16px;bottom:calc(100% + 16px);width:64px;height:64px;border-radius:22px;background:var(--pri);color:var(--on-pri);display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.24);transition:border-radius .35s var(--spring),transform .3s var(--spring);animation:pop .5s var(--spring)}
 .fab:active{border-radius:32px;transform:scale(.94) rotate(90deg)}.fab ha-icon{--mdc-icon-size:30px}
-.snack{bottom:calc(100px + env(safe-area-inset-bottom))}
+.snack{bottom:calc(100px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(118px,32cqi,250px);gap:8px 20px;align-items:center}
 .hero>div{display:grid;gap:18px}
 .tots .hero{padding-top:40px}
@@ -914,6 +914,49 @@ nav em{position:absolute;right:8px;top:-3px;min-width:20px;height:20px;padding:0
 .words .late{color:var(--bad)}
 .sheet .two{align-items:start}.sheet h3{font-size:16px;font-weight:600;margin-top:4px}
 .pay{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}.pay .grow{min-width:140px}
+/* tabs, and parts that fold on a phone */
+.tabs{display:flex;gap:4px;padding:4px;border-radius:26px;background:var(--surf);overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:1 0 auto;min-height:44px;padding:0 10px;border-radius:22px;font-weight:600;font-size:14px;color:var(--mute);transition:background .25s,border-radius .35s var(--spring)}
+.tabs button[aria-pressed=true]{background:var(--pri);color:var(--on-pri)}
+.clean .tabs,.clean .tabs button{border-radius:4px}
+.fold{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 4px;text-align:left}
+.fold>ha-icon{color:var(--mute);transition:transform .35s var(--spring)}.fold[aria-expanded=true]>ha-icon{transform:rotate(180deg)}
+.fold.who1{padding:8px 14px 8px 8px;min-height:60px;background:var(--surf);border-radius:var(--rs)}
+.vin{display:grid;gap:24px}
+@media (max-width:899px){
+main{padding-bottom:28px}
+nav{padding-top:6px;padding-bottom:calc(6px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));align-items:center}
+nav .n{order:1;gap:1px;font-size:12px}nav .n span{width:54px;height:30px}
+nav .n:nth-of-type(n+3){order:3}
+.fab{order:2;position:static;flex:none;width:52px;height:46px;border-radius:18px;margin:0 6px;box-shadow:none}.fab ha-icon{--mdc-icon-size:28px}
+.snack{bottom:calc(74px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
+.top{position:sticky;top:0;z-index:5;min-height:calc(56px + var(--safe-area-inset-top,env(safe-area-inset-top,0px)))}
+.top:before{content:"";position:absolute;inset:0 -16px;background:var(--bg);opacity:0;transition:opacity .2s;box-shadow:0 1px 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+:host([data-down]) .top:before{opacity:1}
+.top>*{position:relative}
+}
+@media (max-width:719px){
+main{padding-left:12px;padding-right:12px}
+.wrap,.cols{gap:14px}.people{gap:8px}
+.top:before{inset:0 -12px}.top h1{padding:0;font-size:24px}
+.tabs{box-shadow:0 0 0 5px var(--bg);position:sticky;top:calc(56px + var(--safe-area-inset-top,env(safe-area-inset-top,0px)));z-index:4}
+.sec>header{min-height:36px}h2,.tots h2{font-size:17px}
+h1{font-size:26px}.teen h1{font-size:34px}.tots h1{font-size:30px}
+.app{--row:60px}.app.kids,.app.teen{--row:62px}.app.tots{--r:28px}
+.hero{grid-template-columns:minmax(0,1fr) 88px;gap:4px 14px}.hero>div{gap:10px}.tots .hero{padding-top:0}
+.stats{gap:6px}.stat{min-height:32px;padding:0 12px 0 8px;font-size:14px}
+.task{padding:6px 8px 6px 12px;gap:12px}.pic{width:40px;height:40px}.tick{width:48px;height:48px}
+.tots .list.do{gap:8px}.tots .list.do .task{min-height:0;padding:10px 10px 10px;gap:4px}
+.tots .list.do .pic{width:62px;height:62px}.tots .list.do .pic ha-icon{--mdc-icon-size:36px}.tots .list.do .tick{height:48px}
+.row{min-height:56px;padding:6px 14px;gap:12px}.box{padding:14px 16px}.empty{padding:14px 16px}
+.pay{flex-wrap:nowrap;gap:10px}.pay .grow{min-width:0}.pay .btn{min-height:44px;padding:0 14px}
+.vault{grid-template-columns:minmax(0,1fr) 96px;gap:10px 14px}.vault .jarbtn{grid-area:1/2/3/3}.clean .vault{grid-template-columns:minmax(0,1fr)}
+.kids .sky .fish{opacity:.4}.vin{display:contents}.vin>*{grid-column:1/-1}.vin>h1,.vin>.sums{grid-column:1}.vin>h1{font-size:22px}
+.shop{display:flex;overflow-x:auto;gap:8px;margin:0 -12px;padding:0 12px;scroll-snap-type:x proximity;scroll-padding:12px;scrollbar-width:none}
+.tile{min-height:116px;padding:12px;gap:8px}.shop .tile{flex:0 0 128px;scroll-snap-align:start}.shop .tile .pic{width:40px;height:40px}
+.news{gap:6px}.news>div{gap:10px}
+.sheet{gap:14px;padding:0 16px 12px}.bar{padding:10px 16px calc(10px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}.in{min-height:48px;padding:10px 14px}
+}
 @container (min-width:760px){
 .vault{grid-template-columns:minmax(200px,300px) minmax(0,1fr);gap:48px}
 .vault .jarbtn{max-width:none}
@@ -935,13 +978,48 @@ nav .n{flex:none}
   constructor() {
     super();
     this.shadowRoot.addEventListener('change', (e) => { const k = e.target.dataset?.word; if (k !== undefined) this.word(k, e.target.value); });
+    this.shadowRoot.addEventListener('scroll', (e) => { if (e.target.localName === 'main') this.toggleAttribute('data-down', e.target.scrollTop > 6); }, { capture: true, passive: true });
+    this._open = {};
+    this._small = matchMedia('(max-width:719px)');
+    this._resized = () => this.draw();
+    this._room = new ResizeObserver(() => this.fit());
     this.shadowRoot.addEventListener('input', (e) => { if (e.target.dataset?.find) this.find(e.target.value); });
   }
+  connectedCallback() {
+    super.connectedCallback();
+    this._small.addEventListener('change', this._resized);
+    this._around = this.parentElement || this.getRootNode().host;
+    if (this._around) this._room.observe(this._around, { box: 'border-box' });
+    this.fit();
+  }
+  disconnectedCallback() { super.disconnectedCallback(); this._small.removeEventListener('change', this._resized); this._room.disconnect(); }
+  // Home Assistant makes room for the phone's own bars around the page. The page fills that room itself, so nothing ends up behind them.
+  fit() {
+    if (!this._around) return;
+    const c = getComputedStyle(this._around);
+    this.style.setProperty('--pt', c.paddingTop); this.style.setProperty('--pb', c.paddingBottom);
+  }
+  // the chosen person is always in sight in the row at the top
+  draw() {
+    super.draw();
+    const on = this.shadowRoot.querySelector('.who [aria-pressed=true]'), key = on?.dataset.path;
+    if (on && key !== this._shown) { const w = on.parentElement, a = on.getBoundingClientRect(), b = w.getBoundingClientRect(); w.scrollLeft += a.left - b.left - (b.width - a.width) / 2; }
+    this._shown = key;
+  }
+  get phone() { return this._small.matches; }
+  // a part that's folded on a phone and always open elsewhere
+  fold(key, title, n, body) {
+    if (!this.phone) return this.sec(title, body);
+    const on = !!this._open[key];
+    return `<section class="sec" data-key="f-${key}"><button class="fold" data-do="fold" data-v="${key}" aria-expanded="${on}"><h2 class="grow">${title}</h2><span class="mute">${n}</span>${icon('mdi:chevron-down')}</button>${on ? body : ''}</section>`;
+  }
+  do_fold(x) { this._open[x.v] = !this._open[x.v]; this.draw(); }
+  do_tab(x) { this._tab = x.v; this.draw(); this.shadowRoot.querySelector('main').scrollTo(0, 0); }
   set route(r) {
     const p = r?.path;
     if (p === this._path) return;
     const i = this.d ? Object.keys(VIEWS).indexOf(this.view) : 0;
-    this._path = p; this._sheet = null;
+    this._path = p; this._sheet = null; this._open = {};
     this._from = this.d ? Math.sign(Object.keys(VIEWS).indexOf(this.view) - i) * 48 : 0;
     this.draw();
     this.shadowRoot.querySelector('main')?.scrollTo(0, 0);
@@ -973,7 +1051,7 @@ nav .n{flex:none}
     const seg = this.parts[1] && this.free ? '/' + this.parts[1] : '';
     return `<main><div class="wrap">${this[v](theme)}</div></main>
       <nav aria-label="Skilling">${Object.entries(VIEWS).filter(([k]) => this.shows(k)).map(([k, [n, i]]) => `<button class="n" data-do="go" data-path="/skilling/${k}${k === 'today' || k === 'bank' ? seg : ''}"${k === v || (v === 'translate' && k === 'manage') ? ' aria-current="page"' : ''}><span>${icon(i)}</span>${h(n)}${k === 'family' && wait ? `<em>${wait}</em>` : ''}</button>`).join('')}
-      ${this.me.manage && (v === 'today' || v === 'manage') ? `<button class="fab clip" data-do="newChore" aria-label="${h('Add a chore')}">${icon('mdi:plus')}</button>` : ''}</nav>`;
+      ${this.me.manage && (innerWidth < 900 || v === 'today' || v === 'manage') ? `<button class="fab clip" data-do="newChore" aria-label="${h('Add a chore')}">${icon('mdi:plus')}</button>` : ''}</nav>`;
   }
   menu() { return this._narrow || this._hass.dockedSidebar === 'always_hidden' ? `<button class="ib" data-do="menu" aria-label="${h('Open the Home Assistant menu')}">${icon('mdi:menu')}</button>` : ''; }
   do_menu() { this.dispatchEvent(new CustomEvent('hass-toggle-menu', { bubbles: true, composed: true })); }
@@ -1005,14 +1083,17 @@ nav .n{flex:none}
         ${grabs.length ? this.sec(h('Up for grabs'), this.list(grabs, { claim: theme !== 'tots' })) : ''}
       </div>
       ${wait.length ? this.sec(h('Waiting for a parent’s OK'), this.list(wait, { plain: 1, approve: this.me.manage })) : ''}
-      ${later.length ? this.sec(h('Coming up'), this.list(later, { plain: 1 })) : ''}
-      ${done.length ? this.sec(h('Done today'), this.list(done, { plain: 1 })) : ''}`;
+      ${later.length ? this.fold('later', h('Coming up'), later.length, this.list(later, { plain: 1 })) : ''}
+      ${done.length ? this.fold('done', h('Done today'), done.length, this.list(done, { plain: 1 })) : ''}`;
   }
+  do_unfold(x) { if (this.now(x.p).length) { this._open[x.p] = !(this._open[x.p] ?? this.d.tasks.filter((t) => t.status === 'open' && this.phase(t) !== 'ahead').length < 6); this.draw(); } else go(this.to('today', x.p)); }
   everyone() {
     const people = this.earners.filter((p) => this.mine(p).length || this.waiting(p).length || this.finished(p).length || this.person(p).role === 'member'), grabs = this.grabs().filter((x) => this.phase(x) !== 'ahead'), left = this.d.tasks.filter((x) => x.status === 'open' && this.phase(x) !== 'ahead').length;
     return `${this.top('today', true)}<h1>${left ? esc(tn(left, '{n} chore left at home', '{n} chores left at home')) : h('The house is done for today')}</h1>
       ${grabs.length ? this.sec(h('Up for grabs'), this.list(grabs), '', 'spread') : ''}
-      <div class="people">${people.map((p) => { const n = this.now(p), did = this.waiting(p).length + this.finished(p).length; return `<section class="sec" data-key="${p}"><button class="row" style="background:none;padding:0" data-do="go" data-path="${this.to('today', p)}">${this.av(p, 60, n.length + did ? did / (n.length + did) : 0)}<span class="grow"><b style="font-size:20px">${esc(this.first(p))}</b><span class="mute">${n.length ? h('{n} left', { n: n.length }) : did ? h('All done') : h('Free today')}</span></span></button>${n.length ? this.list(n) : ''}</section>`; }).join('')}</div>`;
+      <div class="people">${people.map((p) => { const n = this.now(p), did = this.waiting(p).length + this.finished(p).length, on = this._open[p] ?? left < 6;
+        if (this.phone) return `<section class="sec" data-key="${p}"><button class="fold who1" data-do="unfold" data-p="${p}" aria-expanded="${on && !!n.length}">${this.av(p, 44, n.length + did ? did / (n.length + did) : 0)}<span class="grow"><b>${esc(this.first(p))}</b></span><span class="mute">${n.length ? h('{n} left', { n: n.length }) : did ? h('All done') : h('Free today')}</span>${n.length ? icon('mdi:chevron-down') : ''}</button>${on && n.length ? this.list(n) : ''}</section>`;
+        return `<section class="sec" data-key="${p}"><button class="row" style="background:none;padding:0" data-do="go" data-path="${this.to('today', p)}">${this.av(p, 60, n.length + did ? did / (n.length + did) : 0)}<span class="grow"><b style="font-size:20px">${esc(this.first(p))}</b><span class="mute">${n.length ? h('{n} left', { n: n.length }) : did ? h('All done') : h('Free today')}</span></span></button>${n.length ? this.list(n) : ''}</section>`; }).join('')}</div>`;
   }
 
   // ── bank ───────────────────────────────────────────────────────────────
@@ -1024,12 +1105,12 @@ nav .n{flex:none}
     const p = this.focus || this.earners.find((x) => this.person(x).role === 'member') || this.earners[0], me = this.person(p), own = p === this.me.person, name = this.first(p), s = this.d.settings;
     const now = asDate(this.d.today), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1, month = this.month(this.d.today.slice(0, 7));
     const due = this.d.statements.filter((x) => x.person === p && !x.paid && x.amount > 0 && this.cash), goal = me.goal, have = me.balance;
-    const rows = this.d.ledger.filter((r) => r.person === p).slice(-60).reverse(), groups = [];
-    rows.forEach((r) => { const d = r.at.slice(0, 10); if (groups.at(-1)?.[0] !== d) groups.push([d, []]); groups.at(-1)[1].push(r); });
+    const rows = this.d.ledger.filter((r) => r.person === p).slice(-60).reverse(), all = !this.phone || this._open.history || rows.length <= 8, groups = [];
+    rows.slice(0, all ? 60 : 8).forEach((r) => { const d = r.at.slice(0, 10); if (groups.at(-1)?.[0] !== d) groups.push([d, []]); groups.at(-1)[1].push(r); });
     const KIND = { allowance: 'mdi:calendar-star', bonus: 'mdi:gift', deduct: 'mdi:minus-circle', payout: 'mdi:cash-fast', statement: 'mdi:cash-check', undo: 'mdi:undo-variant' };
     const gifts = this.d.claims.filter((c) => c.person === p && !c.given);
     return `${this.top('bank')}
-      <section class="vault">${this.jarFor(p, theme)}<div style="display:grid;gap:24px">
+      <section class="vault">${this.jarFor(p, theme)}<div class="vin">
         <h1>${own ? h('Your bank') : h('{whose} bank', { whose: of(name) })}</h1>
         <div class="sums"><div class="sum"><span class="big">${this.amt(me.balance, 'bank' + p)}</span><span class="mute">${h('in the bank')}</span></div></div>
         <p class="mute">${esc(tn(me.month_chores, '{n} chore so far in {month}.', '{n} chores so far in {month}.', { month }))} ${days > 1 ? h('The month is added up in {n} days.', { n: days }) : h('The month is added up tonight.')}</p>
@@ -1040,7 +1121,7 @@ nav .n{flex:none}
         : this.can(p) ? `<button class="empty clip" style="width:100%" data-do="aim" data-p="${p}">${icon('mdi:flag-plus-outline')}<span>${h('Choose something to save for')}</span></button>` : this.none('mdi:flag-outline', h('No goal yet')), goal && this.can(p) ? `<button class="btn bare" data-do="aim" data-p="${p}">${h('Change')}</button>` : '')}
       ${s.shop && this.d.rewards.length ? this.sec(h('Reward shop'), `<div class="shop">${this.d.rewards.map((r) => `<button class="tile" data-key="${r.id}" data-do="buy" data-id="${r.id}" data-p="${p}"${me.balance >= r.cost && this.can(p) ? '' : ' disabled'}><span class="pic">${CLOVER}${icon(r.icon)}</span><span>${esc(r.title)}<br><span class="mute">${this.amt(r.cost)}</span></span></button>`).join('')}</div>
         ${gifts.length ? `<div class="list" style="margin-top:8px">${gifts.map((c) => `<div class="row" data-key="${c.id}">${icon(c.icon)}<span class="grow"><b>${esc(c.title)}</b><span class="mute">${h('Waiting for a parent to hand it over')}</span></span></div>`).join('')}</div>` : ''}`) : ''}
-      ${this.sec(h('History'), groups.length ? groups.map(([d, list]) => `<div class="sec" data-key="h${d}"><span class="mute small" style="padding:4px">${esc(this.day(d))}</span><div class="list">${list.map((r) => `<div class="row" data-key="l${r.id}">${icon(r.icon || KIND[r.kind] || 'mdi:check')}<span class="grow"><b>${esc(this.entry(r))}</b></span><span class="${r.amount < 0 ? 'minus' : ''}" style="font-weight:600">${r.amount > 0 ? '+' : ''}${this.amt(r.amount, r.unit)}</span></div>`).join('')}</div></div>`).join('') : this.none('mdi:piggy-bank-outline', h('The first finished chore shows up here')))}`;
+      ${this.sec(h('History'), groups.length ? groups.map(([d, list]) => `<div class="sec" data-key="h${d}"><span class="mute small" style="padding:4px">${esc(this.day(d))}</span><div class="list">${list.map((r) => `<div class="row" data-key="l${r.id}">${icon(r.icon || KIND[r.kind] || 'mdi:check')}<span class="grow"><b>${esc(this.entry(r))}</b></span><span class="${r.amount < 0 ? 'minus' : ''}" style="font-weight:600">${r.amount > 0 ? '+' : ''}${this.amt(r.amount, r.unit)}</span></div>`).join('')}</div></div>`).join('') + (all ? '' : `<button class="btn" data-do="fold" data-v="history">${h('Show more')}</button>`) : this.none('mdi:piggy-bank-outline', h('The first finished chore shows up here')))}`;
   }
 
   // ── family ─────────────────────────────────────────────────────────────
@@ -1050,7 +1131,7 @@ nav .n{flex:none}
     return `${this.top('', 0, boss && wait.length ? h('{n} to approve', { n: wait.length }) : h('The family'))}
       ${boss && wait.length ? `<section class="sec" data-key="s-wait">${this.list(wait, { plain: 1, approve: 1, who: 1 })}${wait.length > 1 ? `<div style="margin-top:8px"><button class="btn tone" data-do="approveAll">${icon('mdi:check-all')}${h('Approve all')}</button></div>` : ''}</section>` : ''}
       ${boss && gifts.length ? this.sec(h('Rewards to hand over'), `<div class="list">${gifts.map((c) => `<div class="row" data-key="${c.id}">${icon(c.icon)}<span class="grow"><b>${esc(c.title)}</b><span class="mute">${esc(this.first(c.person))}</span></span><button class="btn tone" data-do="give" data-id="${c.id}">${h('Given')}</button></div>`).join('')}</div>`) : ''}
-      ${boss ? months.map((m) => { const rows = due.filter((x) => x.month === m); return this.sec(this.cash ? h('{month} is ready to pay', { month: this.Month(m) }) : h('{month} is over', { month: this.Month(m) }), `<div class="list">${rows.map((x) => `<div class="row pay" data-key="${x.id}">${this.av(x.person, 44)}<span class="grow"><b>${esc(this.first(x.person))}</b><span class="mute">${esc(tn(x.chores, '{n} chore', '{n} chores'))}</span></span><strong>${this.amt(x.amount)}</strong><button class="btn fill" data-do="pay" data-id="${x.id}">${this.cash && x.amount > 0 ? h('Mark as paid') : h('Got it')}</button></div>`).join('')}</div>`, `<strong>${this.amt(rows.reduce((a, x) => a + x.amount, 0))}</strong>`); }).join('') : ''}
+      ${boss ? months.map((m) => { const rows = due.filter((x) => x.month === m); return this.sec(this.cash ? h('{month} is ready to pay', { month: this.Month(m) }) : h('{month} is over', { month: this.Month(m) }), `<div class="list">${rows.map((x) => `<div class="row pay" data-key="${x.id}">${this.av(x.person, 44)}<span class="grow"><b>${esc(this.first(x.person))}</b><span class="mute">${esc(tn(x.chores, '{n} chore', '{n} chores'))}</span></span><strong>${this.amt(x.amount)}</strong><button class="btn fill" data-do="pay" data-id="${x.id}">${this.cash && x.amount > 0 ? h(this.phone ? 'Paid' : 'Mark as paid') : h('Got it')}</button></div>`).join('')}</div>`, `<strong>${this.amt(rows.reduce((a, x) => a + x.amount, 0))}</strong>`); }).join('') : ''}
       ${this.sec(h('This month'), `<div class="list">${ranked.map((p) => { const x = this.person(p), all = x.left + x.done_today; return `<button class="row" data-key="${p}" ${this.free ? `data-do="go" data-path="${this.to('today', p)}"` : 'data-do=""'}>${this.av(p, 56, all ? x.done_today / all : 0)}<span class="grow" style="display:grid;gap:6px"><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${esc(this.first(p))}</b>${x.streak > 1 ? `<span style="display:inline-flex;align-items:center;gap:2px;color:var(--acc)">${icon('mdi:fire', 'flame')}${x.streak}</span>` : ''}${x.away ? `<span class="mute">${h('Away')}</span>` : ''}</span>${race ? wave(x.month_chores / top) : ''}</span><span class="right" style="min-width:64px"><b style="font-size:22px">${x.month_chores}</b><span class="mute small">${x.month_chores === 1 ? h('chore') : h('chores')}</span></span></button>`; }).join('')}</div>`)}`;
   }
 
@@ -1064,6 +1145,7 @@ nav .n{flex:none}
   // what the latest version added; the test makes sure it's about this version
   news() {
     const items = [
+      ['mdi:cellphone', t('Made for phones'), t('Much less scrolling, and the menu stays clear of the phone’s own buttons')],
       ['mdi:hand-coin', t('Just coins'), t('Coins are simply called coins, unless you give them a name')],
       ['mdi:palette', t('15 looks'), t('Three for each age, with moving scenery and their own coins')],
       ['mdi:cash-multiple', t('Money or coins'), t('The family picks one, and each person has one balance')],
@@ -1072,18 +1154,23 @@ nav .n{flex:none}
     let seen = this._news; try { seen ??= localStorage.getItem('skilling-news') === NEWS; } catch { /* private window */ }
     if (seen) return `<button class="btn tone" data-key="news" data-do="news" data-v="" style="justify-self:start">${icon('mdi:creation')}${h('What’s new in {version}', { version: NEWS })}</button>`;
     return `<section class="box news" data-key="news"><header>${icon('mdi:creation')}<h2 class="grow">${h('What’s new in {version}', { version: NEWS })}</h2><button class="btn tone" data-do="news" data-v="1">${h('Got it')}</button></header>
-      <div>${items.map(([i, name, about]) => `<p><span class="pic">${COOKIE}${icon(i)}</span><span><b>${esc(name)}</b><br><span class="mute">${esc(about)}</span></span></p>`).join('')}</div></section>`;
+      ${this.phone && !this._open.news ? `<button class="fold" data-do="fold" data-v="news" aria-expanded="false"><span class="grow mute">${esc(listed(items.map((x) => x[1])))}</span>${icon('mdi:chevron-down')}</button></section>` : `<div>${items.map(([i, name, about]) => `<p><span class="pic">${COOKIE}${icon(i)}</span><span><b>${esc(name)}</b><br><span class="mute">${esc(about)}</span></span></p>`).join('')}</div></section>`}`;
   }
   do_news(x) { this._news = !!x.v; try { x.v ? localStorage.setItem('skilling-news', NEWS) : localStorage.removeItem('skilling-news'); } catch { /* private window */ } this.draw(); }
   manage() {
     const { chores, rewards, settings: s } = this.d, add = (act) => `<button class="btn bare" data-do="${act}">${h('Add')}</button>`;
-    return `${this.top('', 0, h('Manage'))}${this.news()}<div class="cols split">
-      ${this.sec(h('Chores'), chores.length ? `<div class="list">${chores.map((c) => `<button class="row" data-key="${c.id}" data-do="editChore" data-id="${c.id}"><span class="pic">${COOKIE}${icon(c.icon)}</span><span class="grow"><b>${esc(c.title)}</b><span class="mute">${esc(this.plan(c))}</span></span>${c.value ? `<strong>${this.amt(c.value)}</strong>` : ''}</button>`).join('')}</div>` : `<button class="empty clip" style="width:100%" data-do="newChore">${icon('mdi:plus')}<span>${h('Add your first chore')}</span></button>`)}
-      <div class="cols">
-      ${this.sec(h('People'), `<div class="list">${Object.keys(this.d.people).map((p) => `<button class="row" data-key="${p}" data-do="editPerson" data-p="${p}">${this.av(p, 44)}<span class="grow"><b>${esc(this.name(p))}</b><span class="mute">${h(ROLES[this.person(p).role])}, ${h('look: {look}', { look: t(LOOKS[this.person(p).theme]?.[1] || 'Garden') })}${this.person(p).away ? ', ' + h('Away').toLowerCase() : ''}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`, add('addPerson'))}
-      ${this.sec(h('Reward shop'), rewards.length ? `<div class="list">${rewards.map((r) => `<button class="row" data-key="${r.id}" data-do="editReward" data-id="${r.id}">${icon(r.icon)}<span class="grow"><b>${esc(r.title)}</b></span><strong>${this.amt(r.cost)}</strong></button>`).join('')}</div>` : this.none('mdi:gift-outline', h('Add something to save up for, like a movie night')), add('newReward'))}
-      ${this.sec(h('Languages'), `<div class="list">${[...new Set(['da', ...Object.keys(this.d.languages)])].map((l) => `<button class="row" data-key="l-${l}" data-do="go" data-path="/skilling/translate/${l}">${icon('mdi:translate')}<span class="grow"><b>${esc(this.tongue(l))}</b><span class="mute">${LANGS.includes(l) ? h('Included') + (this.d.languages[l] ? ', ' + esc(tn(this.d.languages[l], '{n} text of your own', '{n} texts of your own')) : '') : esc(tn(this.d.languages[l], '{n} text translated', '{n} texts translated'))}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`, add('addLanguage'))}
-      ${this.sec(h('Settings'), `<div class="list">${Object.entries(this.sets()).map(([k, g]) => `<button class="row" data-key="set-${k}" data-do="settings" data-v="${k}">${icon(g.icon)}<span class="grow"><b>${esc(g.name)}</b><span class="mute">${esc(g.about)}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`)}</div></div>`;
+    const part = {
+      chores: () => `${this.sec(h('Chores'), chores.length ? `<div class="list">${chores.map((c) => `<button class="row" data-key="${c.id}" data-do="editChore" data-id="${c.id}"><span class="pic">${COOKIE}${icon(c.icon)}</span><span class="grow"><b>${esc(c.title)}</b><span class="mute">${esc(this.plan(c))}</span></span>${c.value ? `<strong>${this.amt(c.value)}</strong>` : ''}</button>`).join('')}</div>` : `<button class="empty clip" style="width:100%" data-do="newChore">${icon('mdi:plus')}<span>${h('Add your first chore')}</span></button>`)}`,
+      people: () => `${this.sec(h('People'), `<div class="list">${Object.keys(this.d.people).map((p) => `<button class="row" data-key="${p}" data-do="editPerson" data-p="${p}">${this.av(p, 44)}<span class="grow"><b>${esc(this.name(p))}</b><span class="mute">${h(ROLES[this.person(p).role])}, ${h('look: {look}', { look: t(LOOKS[this.person(p).theme]?.[1] || 'Garden') })}${this.person(p).away ? ', ' + h('Away').toLowerCase() : ''}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`, add('addPerson'))}`,
+      rewards: () => `${this.sec(h('Reward shop'), rewards.length ? `<div class="list">${rewards.map((r) => `<button class="row" data-key="${r.id}" data-do="editReward" data-id="${r.id}">${icon(r.icon)}<span class="grow"><b>${esc(r.title)}</b></span><strong>${this.amt(r.cost)}</strong></button>`).join('')}</div>` : this.none('mdi:gift-outline', h('Add something to save up for, like a movie night')), add('newReward'))}`,
+      languages: () => `${this.sec(h('Languages'), `<div class="list">${[...new Set(['da', ...Object.keys(this.d.languages)])].map((l) => `<button class="row" data-key="l-${l}" data-do="go" data-path="/skilling/translate/${l}">${icon('mdi:translate')}<span class="grow"><b>${esc(this.tongue(l))}</b><span class="mute">${LANGS.includes(l) ? h('Included') + (this.d.languages[l] ? ', ' + esc(tn(this.d.languages[l], '{n} text of your own', '{n} texts of your own')) : '') : esc(tn(this.d.languages[l], '{n} text translated', '{n} texts translated'))}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`, add('addLanguage'))}`,
+      settings: () => `${this.sec(h('Settings'), `<div class="list">${Object.entries(this.sets()).map(([k, g]) => `<button class="row" data-key="set-${k}" data-do="settings" data-v="${k}">${icon(g.icon)}<span class="grow"><b>${esc(g.name)}</b><span class="mute">${esc(g.about)}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`)}`,
+    };
+    if (this.phone) {
+      const tabs = { chores: h('Chores'), people: h('People'), rewards: h('Rewards'), settings: h('Settings') }, on = this._tab || 'chores';
+      return `${this.top('', 0, h('Manage'))}${this.news()}<div class="tabs">${Object.entries(tabs).map(([k, n]) => `<button data-do="tab" data-v="${k}" aria-pressed="${k === on}">${n}</button>`).join('')}</div>${part[on]()}${on === 'settings' ? part.languages() : ''}`;
+    }
+    return `${this.top('', 0, h('Manage'))}${this.news()}<div class="cols split">${part.chores()}<div class="cols">${part.people()}${part.rewards()}${part.languages()}${part.settings()}</div></div>`;
   }
 
   // ── translate ──────────────────────────────────────────────────────────
@@ -1312,7 +1399,7 @@ const PERSON = { name: 'person', selector: { entity: { filter: { domain: 'person
 const LOOK = { name: 'look', selector: { select: { mode: 'dropdown', options: Object.entries(LOOKS).map(([value, [group, name]]) => ({ value, get label() { return `${t(THEMES[group])}: ${t(name)}`; } })) } } };
 class Card extends Base {
   static css = `.app{border-radius:var(--r);padding:16px;overflow:hidden}.app.layer{padding:0;overflow:visible}
-.sky .bubble{animation-duration:24s}.balloon{display:none}
+.sky .bubble{animation-duration:24s}.sky .balloon{display:none!important}
 .in-card{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .hd{display:flex;align-items:center;gap:14px;width:100%}.hd h2{font-size:22px}.teen .hd h2{font-weight:800;letter-spacing:-.03em;font-size:26px}.tots .hd h2{font-size:28px}
 .box,.empty{padding:16px}

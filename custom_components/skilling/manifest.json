@@ -1,6 +1,7 @@
 {
   "domain": "skilling",
   "name": "Skilling",
+  "categories": ["productivity_information.calendars_todos"],
   "codeowners": ["@TheRealBatBro"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "person", "websocket_api"],
@@ -10,5 +11,5 @@
   "issue_tracker": "https://github.com/TheRealBatBro/Skilling/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.0b7"
+  "version": "0.2.0"
 }

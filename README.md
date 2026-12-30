@@ -87,10 +87,7 @@ People come from **Settings → People** in Home Assistant. A person needs a Hom
 
 ### Versions and betas
 
-> [!IMPORTANT]
-> Skilling is in beta. It works, but things can still change, so take a backup before you update.
-
-Versions are written like Home Assistant's own: `0.2.0b1` is a beta of 0.2.0, and `0.2.0` is the finished version. [What's new in each version](CHANGELOG.md)
+Versions are written like Home Assistant's own: `0.2.0` is a finished version, and `0.3.0b1` a beta of the next one. Betas are only offered if you turn on pre-releases for Skilling in the Marketplace. Take a backup before you try one. [What's new in each version](CHANGELOG.md)
 
 To install by hand, copy `custom_components/skilling` to `config/custom_components` and continue from step 2.
 

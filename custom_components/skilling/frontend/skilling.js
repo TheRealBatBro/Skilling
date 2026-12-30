@@ -1190,6 +1190,7 @@ class Base extends HTMLElement {
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
 // What each version added, newest first. Every version needs a line of its own here; a test checks it.
 const ADDED = [
+  ['0.2.0', 'mdi:check-decagram-outline', 'The first finished version', 'New betas are now only offered to those who ask for them'],
   ['0.2.0b7', 'mdi:view-dashboard-outline', 'The whole app on a dashboard', 'A new card holds every page, for a pop-up or a screen on the wall'],
   ['0.2.0b6', 'mdi:palette', '50 looks', 'Ten for each age. Meet the ninja cats, the capybaras and the sock that got away'],
   ['0.2.0b6', 'mdi:piggy-bank-outline', 'No bank for parents', 'Parents do chores without being paid for them, unless you turn their bank on under Settings'],

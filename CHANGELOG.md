@@ -2,6 +2,20 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.0
+
+The first finished version. The betas below tell the whole story; in short:
+
+- A page for the whole family: today, a savings bank, the family and everything a parent needs to manage
+- Chores for anyone, for one person, in turns or one each, once or repeating, with time slots, reminders and approval
+- Money **or** coins, with a jar for each person, goals, a reward shop and the month added up for the parents
+- Private banks, and settings for what children can see and do
+- 50 moving looks, ten for each age, in light and dark
+- Six dashboard cards, one of them with the whole app, for a pop-up or a dashboard in kiosk mode
+- A setup guide, English and Danish, and a page to add your own language
+
+If you followed the betas, there's nothing to do. From now on, betas are pre-releases, only offered to those who turn them on.
+
 ## 0.2.0b7
 
 - A card with the whole app, `custom:skilling-app-card`: every page, with its own menu. Put it in a pop-up on a dashboard in kiosk mode, and nobody needs the rest of Home Assistant to get to Skilling

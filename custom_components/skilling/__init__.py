@@ -47,10 +47,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: SkillingEntry) -> bool:
         await manager.async_save_now()
         hass.config_entries.async_update_entry(entry, data={})
     entry.runtime_data = manager
+    # open pages compare this with their own version, and renew themselves when it's another one
+    manager.version = await hass.async_add_executor_job(_version)
     entry.async_on_unload(manager.stop)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    script = f"{STATIC_URL}/skilling.js?v={await hass.async_add_executor_job(_version)}"
+    script = f"{STATIC_URL}/skilling.js?v={manager.version}"
     # the same file holds the page and the dashboard cards
     frontend.add_extra_js_url(hass, script)
     entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, script))

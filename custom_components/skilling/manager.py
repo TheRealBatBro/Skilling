@@ -39,6 +39,7 @@ def _page_words() -> dict[str, str]:
 
 class Manager:
     def __init__(self, hass: HomeAssistant) -> None:
+        self.version = ""
         self.hass = hass
         self.store: Store[dict[str, Any]] = Store(hass, 1, DOMAIN)
         self.book = Book(None, dt_util.now)

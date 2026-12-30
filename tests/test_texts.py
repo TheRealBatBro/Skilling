@@ -24,6 +24,8 @@ def js_texts():
         found |= set(m.groups())
     for name in ("THEMES", "ROLES", "REPEATS", "ASSIGNS"):
         found |= set(re.findall(rf": {LIT}", re.search(rf"const {name} = {{(.*?)}};", JS).group(1)))
+    for name, about in re.findall(rf"', {LIT}, {LIT}\]", re.search(r"const ADDED = \[(.*?)^\];", JS, re.S | re.M).group(1)):
+        found |= {name, about}
     found |= set(re.findall(rf"\[{LIT}, '", re.search(r"const IDEAS = \[(.*?)\];", JS, re.S).group(1)))
     found |= set(re.findall(rf"\[{LIT}, '", re.search(r"const SLOTS = \[(.*?)\];", JS, re.S).group(1)))
     found |= set(re.findall(rf"\[{LIT}, 'mdi", re.search(r"const VIEWS = {(.*?)};", JS).group(1)))

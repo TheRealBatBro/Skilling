@@ -381,3 +381,11 @@ async def test_coins_follow_the_language(hass, family, entry):
     assert manager.book.settings["coins"] == "coins"  # shown as "mønter" in the guide, and still follows the language
     await do(family, "settings", coins="Stars")
     assert manager.currency("da") == "Stars"
+
+
+async def test_open_pages_learn_the_version(hass, family, entry, hass_ws_client):
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "skilling/subscribe"})
+    await client.receive_json()
+    version = (await client.receive_json())["event"]["version"]
+    assert version and hass.data["frontend_panels"]["skilling"].config["_panel_custom"]["module_url"].endswith(f"?v={version}")

@@ -37,7 +37,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     @callback
     def send() -> None:
         me = role_of(manager, connection.user)
-        data = {**manager.book.view(me), "me": me}
+        data = {**manager.book.view(me), "me": me, "version": manager.version}
         if me["manage"]:
             data["notify"] = sorted(s for s in hass.services.async_services().get("notify", {}) if s.startswith("mobile_app_"))
         connection.send_message(websocket_api.event_message(msg["id"], data))

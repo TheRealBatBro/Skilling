@@ -2,6 +2,13 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.0b5
+
+- After an update, pages that are already open load the new version by themselves, once nobody is in the middle of something
+- Open pages come back by themselves when Home Assistant restarts, also when Skilling starts late
+- Looks no longer grow for a moment when you choose one
+- Everything on a page slides in when you open it, also the What's new button
+
 ## 0.2.0b4
 
 - On a phone, the tabs on Manage, the people on Everyone and the folded headings slide in like the rest of the page

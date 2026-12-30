@@ -41,21 +41,45 @@ const of = (name) => (LANG.startsWith('da') ? name + (/[sxz]$/i.test(name) ? '�
 // ── live data, shared by every card on the page ──────────────────────────
 const stores = new WeakMap();
 class Store {
-  constructor(hass) { this.hass = hass; this.data = null; this.error = ''; this.fans = new Set(); this._connect(); }
+  constructor(hass) {
+    this.hass = hass; this.data = null; this.error = ''; this.fans = new Set(); this._connect();
+    // Home Assistant restarted. It may answer before Skilling is ready, so keep trying instead of asking once.
+    hass.connection.addEventListener('ready', () => this._connect());
+    ['pointerdown', 'keydown', 'scroll'].forEach((n) => addEventListener(n, () => { this.touched = Date.now(); }, { capture: true, passive: true }));
+  }
   static of(hass) { if (!stores.has(hass.connection)) stores.set(hass.connection, new Store(hass)); return stores.get(hass.connection); }
   async _connect() {
+    clearTimeout(this._again);
+    const turn = this._turn = (this._turn || 0) + 1;
     try {
       await this.hass.connection.subscribeMessage(async (d) => {
+        if (turn !== this._turn) return;
         // someone changed a translation: fetch the words before showing the page again
         const rev = this.rev; this.rev = d.words_rev;
         if (rev !== undefined && rev !== d.words_rev) await speak(this.hass.language, this.hass.connection);
-        this.data = d; this.error = ''; this.tell();
-      }, { type: 'skilling/subscribe', language: this.hass.language || '' });
+        this.data = d; this.error = ''; this.tell(); this.renew();
+      }, { type: 'skilling/subscribe', language: this.hass.language || '' }, { resubscribe: false });
     } catch (e) {
+      if (turn !== this._turn) return;
       this.error = e?.message || 'Skilling isn’t running';
       this.tell();
-      setTimeout(() => this._connect(), 5000);
+      this._again = setTimeout(() => this._connect(), 5000);
     }
+  }
+  // Pages that were open during an update still run the old version. Load the new one, but never while someone is in the middle of something.
+  renew() {
+    const now = this.data?.version, mine = new URL(import.meta.url).searchParams.get('v');
+    if (!now || !mine || now === mine || !this.fans.size) return;
+    clearTimeout(this._renew);
+    let tries = 0, at = document.activeElement;
+    try { tries = +(sessionStorage.getItem('skilling-renew-' + now) || 0); } catch { return; }
+    if (tries >= 3) return;
+    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+    const els = [...this.fans].map((f) => f.el), page = els.some((e) => e.localName === 'skilling-panel');
+    const busy = els.some((e) => e._sheet) || at?.matches?.('input,textarea,select,[contenteditable]') || /[?&]edit=1/.test(location.search) || (!page && !document.hidden && Date.now() - (this.touched || 0) < 30000);
+    if (busy || (tries && !this._waited)) { this._waited = true; this._renew = setTimeout(() => this.renew(), 4000); return; }
+    sessionStorage.setItem('skilling-renew-' + now, tries + 1);
+    location.reload();
   }
   tell() { this.fans.forEach((f) => f()); }
   do(action, data = {}) { return this.hass.connection.sendMessagePromise({ type: 'skilling/do', action, data, language: LANG }).then((r) => r.result); }
@@ -196,7 +220,7 @@ button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 ha-icon{display:inline-flex;flex:none;--mdc-icon-size:24px;width:var(--mdc-icon-size);height:var(--mdc-icon-size)}
 .mute{color:var(--mute)}.small{font-size:.85em}.grow{flex:1;min-width:0}.right{text-align:right}
-.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.16;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
+.rip{position:absolute!important;border-radius:50%;background:currentColor;opacity:.16;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
 @keyframes rip{to{transform:scale(1);opacity:0}}
 .clip{overflow:hidden}
 
@@ -462,7 +486,7 @@ textarea.in{resize:vertical;min-height:76px}
 .lookb{display:flex;align-items:flex-end;min-height:148px;padding:10px;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:650;border-radius:22px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden;container-type:inline-size;transition:transform .35s var(--spring);content-visibility:auto;contain-intrinsic-size:auto 148px}
 .lookb:active{transform:scale(.96)}
 .lookb .sky{inset:0 auto auto 0;width:250%;height:250%;transform:scale(.4);transform-origin:0 0}
-.lookb>span{display:flex;align-items:center;gap:6px;max-width:100%;padding:6px 10px;border-radius:12px;background:var(--surf);line-height:1.15;font-size:14px}
+.lookb>span:not(.rip){display:flex;align-items:center;gap:6px;max-width:100%;padding:6px 10px;border-radius:12px;background:var(--surf);line-height:1.15;font-size:14px}
 .lookb>i{position:absolute;right:10px;top:10px;width:18px;height:18px;border-radius:50%;background:var(--pri);box-shadow:-13px 0 0 -1px var(--pc),-24px 0 0 -2px var(--acc);z-index:1}
 .lookb[aria-pressed=true]:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 4px var(--pri);z-index:2}
 
@@ -568,7 +592,7 @@ class Base extends HTMLElement {
     this._clock = setInterval(() => { if (!document.hidden && !this._sheet && this.d?.tasks.some((x) => x.time_from || x.time_to)) this.draw(); }, 30000);
   }
   disconnectedCallback() { this.store?.fans.delete(this._fan); clearInterval(this._clock); }
-  join() { this.store.fans.add(this._fan ||= () => this.draw()); this.draw(); }
+  join() { this.store.fans.add(this._fan ||= Object.assign(() => this.draw(), { el: this })); this.draw(); this.store.renew(); }
 
   get d() { return this.store?.data; }
   get me() { return this.d.me; }
@@ -811,7 +835,15 @@ class Base extends HTMLElement {
   // things arrive one after another when a screen opens; from the side when it replaces another
   enter(dx = 0) {
     if (calm()) return;
-    const parts = [...this._app.querySelectorAll('.top>*,h1,.hero .stat,.level,.jarbtn,.sec>header,.list>*,.tile,.box,.empty,.sum,.acts .btn,.people>.sec>.row,.tabs,.sec>.fold,.sec>.btn,.hd,.lookb')].filter((e) => !e.closest('dialog') && e.offsetParent && e.getBoundingClientRect().top < innerHeight);
+    // everything moves: the parts named here as one piece each, and whatever isn't named or doesn't hold any of them as a whole
+    const piece = '.top>*,h1,.hero .stat,.level,.jarbtn,.sec>header,.list>*,.tile,.box,.empty,.sum,.acts .btn,.people>.sec>.row,.tabs,.sec>.fold,.sec>.btn,.hd,.lookb', parts = [], seen = (e) => e.getClientRects().length && e.getBoundingClientRect().top < innerHeight;
+    const walk = (e) => [...e.children].forEach((c) => {
+      if (c.matches('.sky,nav,dialog,style')) return;
+      if (getComputedStyle(c).display === 'contents') { walk(c); return; }
+      if (!seen(c)) return;
+      if (!c.matches(piece) && c.querySelector(piece)) walk(c); else parts.push(c);
+    });
+    walk(this._app.querySelector('main .wrap') || this._app);
     parts.forEach((e, i) => e.animate([{ opacity: 0, transform: dx ? `translateX(${dx}px)` : 'translateY(34px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: dx ? 420 : 560, delay: Math.min(i, 16) * (dx ? 14 : 34), easing: dx ? 'cubic-bezier(.2,0,0,1)' : 'cubic-bezier(.2,1.3,.4,1)', fill: 'backwards' }));
   }
 
@@ -859,7 +891,16 @@ class Base extends HTMLElement {
 }
 
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
-const NEWS = '0.2.0b4';
+// What each version added, newest first. Every version needs a line of its own here; a test checks it.
+const ADDED = [
+  ['0.2.0b5', 'mdi:refresh', 'Always the latest', 'After an update, open pages renew themselves'],
+  ['0.2.0b3', 'mdi:cellphone', 'Made for phones', 'Much less scrolling, and the menu stays clear of the phone’s own buttons'],
+  ['0.2.0b2', 'mdi:hand-coin', 'Just coins', 'Coins are simply called coins, unless you give them a name'],
+  ['0.2.0b1', 'mdi:palette', '15 looks', 'Three for each age, with moving scenery and their own coins'],
+  ['0.2.0b1', 'mdi:cash-multiple', 'Money or coins', 'The family picks one, and each person has one balance'],
+  ['0.2.0b1', 'mdi:auto-fix', 'A setup guide', 'Goes through every setting. Run it again with Reconfigure, on Skilling under Devices & services'],
+];
+const NEWS = ADDED[0][0];
 const VIEWS = { today: ['Today', 'mdi:checkbox-marked-circle-auto-outline'], bank: ['Bank', 'mdi:piggy-bank-outline'], family: ['Family', 'mdi:account-group-outline'], manage: ['Manage', 'mdi:tune-variant'] };
 class Panel extends Base {
   static css = `
@@ -1142,15 +1183,8 @@ nav .n{flex:none}
     const when = c.repeat === 'weekly' ? (c.days.length === 7 ? t('every day') : c.days.join() === '0,1,2,3,4' ? t('every weekday') : listed(c.days.map((d) => weekday(d, 'short')))) : c.repeat === 'monthly' ? t('on day {n} of the month', { n: c.month_day }) : c.repeat === 'interval' ? t('every {n} days', { n: c.every }) : c.repeat === 'daily' ? t('every day') : c.due ? this.day(c.due) : t('once');
     return [who, when, ...(c.time_from || c.time_to ? [this.slotText(c.time_from, c.time_to)] : [])].join(', ');
   }
-  // what the latest version added; the test makes sure it's about this version
   news() {
-    const items = [
-      ['mdi:cellphone', t('Made for phones'), t('Much less scrolling, and the menu stays clear of the phone’s own buttons')],
-      ['mdi:hand-coin', t('Just coins'), t('Coins are simply called coins, unless you give them a name')],
-      ['mdi:palette', t('15 looks'), t('Three for each age, with moving scenery and their own coins')],
-      ['mdi:cash-multiple', t('Money or coins'), t('The family picks one, and each person has one balance')],
-      ['mdi:auto-fix', t('A setup guide'), t('Goes through every setting. Run it again with Reconfigure, on Skilling under Devices & services')],
-    ];
+    const items = ADDED.filter(([v]) => v.split('b')[0] === NEWS.split('b')[0]).map(([, i, name, about]) => [i, t(name), t(about)]);
     let seen = this._news; try { seen ??= localStorage.getItem('skilling-news') === NEWS; } catch { /* private window */ }
     if (seen) return `<button class="btn tone" data-key="news" data-do="news" data-v="" style="justify-self:start">${icon('mdi:creation')}${h('What’s new in {version}', { version: NEWS })}</button>`;
     return `<section class="box news" data-key="news"><header>${icon('mdi:creation')}<h2 class="grow">${h('What’s new in {version}', { version: NEWS })}</h2><button class="btn tone" data-do="news" data-v="1">${h('Got it')}</button></header>

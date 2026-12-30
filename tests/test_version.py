@@ -22,4 +22,6 @@ def test_changelog_is_newest_first():
 
 def test_whats_new_is_about_this_version():
     page = (ROOT / "custom_components" / "skilling" / "frontend" / "skilling.js").read_text(encoding="utf-8")
-    assert re.search(r"const NEWS = '(.+?)';", page).group(1) == VERSION
+    listed = re.findall(r"^  \['([\d.b]+)', 'mdi:", page, re.M)
+    assert listed[0] == VERSION, "add a line about this version to ADDED in skilling.js"
+    assert listed == sorted(listed, key=AwesomeVersion, reverse=True)

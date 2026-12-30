@@ -250,7 +250,7 @@ ha-icon{display:inline-flex;flex:none;--mdc-icon-size:24px;width:var(--mdc-icon-
 .amt{display:inline-flex;align-items:center;gap:.28em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .amt i{width:.86em;height:.86em;border-radius:50%;background:var(--gem);box-shadow:inset 0 0 0 .13em var(--gem2);flex:none}
 .amt.money i{background:var(--coin);box-shadow:inset 0 0 0 .13em var(--coin2)}
-.clean .amt i{box-shadow:none;width:.5em;height:.5em}.clean .amt.money i{display:none}
+.clean .amt i{box-shadow:none;width:.5em;height:.5em}.clean .amt.money i{display:none}.clean .chip .amt{display:none}
 .big{font-size:clamp(30px,9cqi,46px);font-weight:700;letter-spacing:-.03em;line-height:1.05}
 .adult .big,.clean .big{font-weight:450}
 .price{display:inline-flex;align-items:center;padding:4px 12px;border-radius:14px;background:var(--pc);color:var(--on-pc);font-weight:700;font-size:.92em}
@@ -578,10 +578,12 @@ class Base extends HTMLElement {
   first(p) { return this.name(p).split(' ')[0]; }
   num(v) { return new Intl.NumberFormat(LANG, { maximumFractionDigits: 2 }).format(v || 0); }
   get unit() { return this.d.settings.unit; }
+  // coins without a name of their own follow the reader's language
+  called(u) { const n = this.d.settings[u]; return n === 'coins' ? t('coins') : n; }
   get cash() { return this.unit === 'money'; }
-  say(v) { const u = this.d.settings[this.unit], n = this.num(v); return this.cash && /^[^\w\s.]+$/.test(u) ? u + n : `${n} ${u}`; }
+  say(v) { const u = this.called(this.unit), n = this.num(v); return this.cash && /^[^\w\s.]+$/.test(u) ? u + n : `${n} ${u}`; }
   // `count` is a name: the number runs up or down when it changes
-  amt(v, count) { return `<span class="amt ${this.unit}"><i></i><span${count ? ` data-n="${v}" data-key="${esc(count)}"` : ''}${this.cash ? '' : ` title="${esc(this.d.settings.coins)}"`}>${this.cash ? esc(this.say(v)) : this.num(v)}</span></span>`; }
+  amt(v, count) { return `<span class="amt ${this.unit}"><i></i><span${count ? ` data-n="${v}" data-key="${esc(count)}"` : ''}${this.cash ? '' : ` title="${esc(this.called('coins'))}"`}>${this.cash ? esc(this.say(v)) : this.num(v)}</span></span>`; }
   day(iso) {
     const n = Math.round((asDate(iso.slice(0, 10)) - asDate(this.d.today)) / DAY), d = asDate(iso.slice(0, 10)), f = (o) => d.toLocaleDateString(LANG, o);
     return n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : n === -1 ? t('Yesterday') : n > 1 && n < 7 ? f({ weekday: 'long' }) : f({ day: 'numeric', month: 'short' });
@@ -857,7 +859,7 @@ class Base extends HTMLElement {
 }
 
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
-const NEWS = '0.2.0b1';
+const NEWS = '0.2.0b2';
 const VIEWS = { today: ['Today', 'mdi:checkbox-marked-circle-auto-outline'], bank: ['Bank', 'mdi:piggy-bank-outline'], family: ['Family', 'mdi:account-group-outline'], manage: ['Manage', 'mdi:tune-variant'] };
 class Panel extends Base {
   static css = `
@@ -1062,10 +1064,10 @@ nav .n{flex:none}
   // what the latest version added; the test makes sure it's about this version
   news() {
     const items = [
+      ['mdi:hand-coin', t('Just coins'), t('Coins are simply called coins, unless you give them a name')],
       ['mdi:palette', t('15 looks'), t('Three for each age, with moving scenery and their own coins')],
       ['mdi:cash-multiple', t('Money or coins'), t('The family picks one, and each person has one balance')],
       ['mdi:auto-fix', t('A setup guide'), t('Goes through every setting. Run it again with Reconfigure, on Skilling under Devices & services')],
-      ['mdi:creation', t('What’s new'), t('Every new version tells here what it added')],
     ];
     let seen = this._news; try { seen ??= localStorage.getItem('skilling-news') === NEWS; } catch { /* private window */ }
     if (seen) return `<button class="btn tone" data-key="news" data-do="news" data-v="" style="justify-self:start">${icon('mdi:creation')}${h('What’s new in {version}', { version: NEWS })}</button>`;
@@ -1172,7 +1174,7 @@ nav .n{flex:none}
     return [s.id ? t('Change chore') : t('Add a chore'), `
       ${this.field('title', h('Name'), `maxlength="120" placeholder="${h('What needs doing?')}"`)}
       <div class="f"><span>${h('Picture')}</span><div class="who">${icons.map((i) => this.chip('icon', i, icon(i), s.icon === i, 'set', `aria-label="${i.slice(4)}" style="padding:0;border-radius:16px"`, 'sq')).join('')}</div></div>
-      ${this.field('value', h('Worth in {unit}', { unit: this.d.settings[this.unit] }), 'type="number" inputmode="decimal" min="0" step="any"')}
+      ${this.field('value', h('Worth in {unit}', { unit: this.called(this.unit) }), 'type="number" inputmode="decimal" min="0" step="any"')}
       <div class="f"><span>${h('Who does it?')}</span><div class="chips">${Object.entries(ASSIGNS).map(([k, n]) => this.chip('assign', k, h(n), s.assign === k)).join('')}</div></div>
       <div class="f"><span>${s.assign === 'open' ? h('Only for some? Choose who may take it') : h('Choose who')}</span><div class="chips">${this.earners.map((p) => this.chip('people', p, this.av(p, 32) + esc(this.first(p)), s.people.includes(p), s.assign === 'person' ? 'one' : 'pick')).join('')}</div></div>
       <div class="f"><span>${h('How often?')}</span><div class="chips">${Object.entries(REPEATS).map(([k, n]) => this.chip('repeat', k, h(n), s.repeat === k)).join('')}</div></div>
@@ -1196,7 +1198,7 @@ nav .n{flex:none}
   do_newReward() { this.open({ type: 'reward', title: '', cost: '50', icon: 'mdi:gift' }); }
   do_editReward(x) { const r = this.d.rewards.find((y) => y.id === x.id); this.open({ ...r, cost: String(r.cost), type: 'reward' }); }
   sheetReward(s) {
-    return [s.id ? t('Change reward') : t('Add a reward'), `${this.field('title', h('Name'), `maxlength="120" placeholder="${h('Choose the movie on Friday')}"`)}${this.field('cost', h('Price in {unit}', { unit: this.d.settings[this.unit] }), 'type="number" min="1" step="any" inputmode="decimal"')}
+    return [s.id ? t('Change reward') : t('Add a reward'), `${this.field('title', h('Name'), `maxlength="120" placeholder="${h('Choose the movie on Friday')}"`)}${this.field('cost', h('Price in {unit}', { unit: this.called(this.unit) }), 'type="number" min="1" step="any" inputmode="decimal"')}
       <div class="f"><span>${h('Picture')}</span><div class="chips">${GIFTS.map((g) => this.chip('icon', 'mdi:' + g, icon('mdi:' + g), s.icon === 'mdi:' + g, 'set', `aria-label="${g}"`, 'sq')).join('')}</div></div>`,
       this.foot('saveReward', s.id ? h('Save changes') : h('Add reward'), s.id ? this.sure(s, 'dropReward') : '')];
   }
@@ -1222,7 +1224,7 @@ nav .n{flex:none}
       <div class="f"><span>${h('Role')}</span><div class="chips">${Object.entries(ROLES).map(([k, n]) => this.chip('role', k, h(n), s.role === k)).join('')}</div></div>
       <div class="f"><span>${h('Look')}</span><div class="chips">${Object.entries(THEMES).map(([k, n]) => this.chip('theme', k, h(n), groupOf(s.theme) === k)).join('')}</div>${this.lookTiles(s.theme, 'set')(groupOf(s.theme))}</div>
       ${s.role === 'member' && parents.length > 1 ? `<div class="f"><span>${h('Who approves and pays? Nobody chosen means every parent')}</span><div class="chips">${parents.map((p) => this.chip('parents', p, this.av(p, 32) + esc(this.first(p)), s.parents.includes(p), 'pick')).join('')}</div></div>` : ''}
-      ${s.role !== 'tablet' ? `<label class="f"><span>${h('Send notifications to')}</span><select class="in" data-bind="notify"><option value="">${h('No notifications')}</option>${[...new Set([...(this.d.notify || []), ...(s.notify ? [s.notify] : [])])].map((n) => `<option value="${esc(n)}"${n === s.notify ? ' selected' : ''}>${esc(n.replace('mobile_app_', '').replace(/_/g, ' '))}</option>`).join('')}</select></label>${s.notify && known ? `<div><button class="btn" data-do="ping">${icon('mdi:bell-ring-outline')}${s.pinged ? h('Sent. Did it arrive?') : h('Send a test')}</button></div>` : ''}${this.field('allowance', h('Fixed pocket money each month, in {unit}', { unit: this.d.settings[this.unit] }), 'type="number" min="0" step="any" inputmode="decimal"')}${s.role === 'member' ? this.sw('trusted', h('Trusted: chores count without approval')) : ''}${this.sw('away', h('Away: no new chores, and the streak is safe'))}` : ''}`,
+      ${s.role !== 'tablet' ? `<label class="f"><span>${h('Send notifications to')}</span><select class="in" data-bind="notify"><option value="">${h('No notifications')}</option>${[...new Set([...(this.d.notify || []), ...(s.notify ? [s.notify] : [])])].map((n) => `<option value="${esc(n)}"${n === s.notify ? ' selected' : ''}>${esc(n.replace('mobile_app_', '').replace(/_/g, ' '))}</option>`).join('')}</select></label>${s.notify && known ? `<div><button class="btn" data-do="ping">${icon('mdi:bell-ring-outline')}${s.pinged ? h('Sent. Did it arrive?') : h('Send a test')}</button></div>` : ''}${this.field('allowance', h('Fixed pocket money each month, in {unit}', { unit: this.called(this.unit) }), 'type="number" min="0" step="any" inputmode="decimal"')}${s.role === 'member' ? this.sw('trusted', h('Trusted: chores count without approval')) : ''}${this.sw('away', h('Away: no new chores, and the streak is safe'))}` : ''}`,
       `${known ? `<button class="btn danger" data-do="${s.sure ? 'dropPerson' : 'ask'}">${s.sure ? h('Remove, and empty the bank') : h('Remove')}</button>` : ''}<button class="btn bare" data-do="close">${h('Cancel')}</button><button class="btn fill" data-do="savePerson"${s.person ? '' : ' disabled'}>${h('Save changes')}</button>`];
   }
   async do_ping() { const s = this._sheet; if (await this.run('test_notify', { person: s.person, notify: s.notify })) { s.pinged = true; this.draw(); } }
@@ -1246,10 +1248,10 @@ nav .n{flex:none}
   }
 
   do_bonus(x) { this.open({ type: 'bonus', person: x.p, sign: 'add', amount: '', text: '' }); }
-  sheetBonus(s) { const add = s.sign === 'add'; return [t('{whose} bank', { whose: of(this.first(s.person)) }), `<div class="chips">${this.chip('sign', 'add', h('Put in'), add)}${this.chip('sign', 'take', h('Take out'), !add)}</div>${this.field('amount', h('Amount in {unit}', { unit: this.d.settings[this.unit] }), 'type="number" min="0" step="any" inputmode="decimal"')}${this.field('text', h('What for?'), `maxlength="120" placeholder="${add ? h('Extra help with dinner') : h('Lost library book')}"`)}`, this.foot('saveBonus', add ? h('Put in') : h('Take out'))]; }
+  sheetBonus(s) { const add = s.sign === 'add'; return [t('{whose} bank', { whose: of(this.first(s.person)) }), `<div class="chips">${this.chip('sign', 'add', h('Put in'), add)}${this.chip('sign', 'take', h('Take out'), !add)}</div>${this.field('amount', h('Amount in {unit}', { unit: this.called(this.unit) }), 'type="number" min="0" step="any" inputmode="decimal"')}${this.field('text', h('What for?'), `maxlength="120" placeholder="${add ? h('Extra help with dinner') : h('Lost library book')}"`)}`, this.foot('saveBonus', add ? h('Put in') : h('Take out'))]; }
   do_saveBonus() { const s = this._sheet, n = Number(s.amount) || 0, add = s.sign === 'add'; this.keep('adjust', { person: s.person, amount: add ? n : -n, text: s.text }, t(add ? '{value} put in' : '{value} taken out', { value: this.say(n) })); }
   do_payout(x) { this.open({ type: 'payout', person: x.p, amount: String(this.person(x.p).balance) }); }
-  sheetPayout(s) { const name = this.first(s.person); return [t('Pay out to {name}', { name }), `<p>${h('Give {name} the money, then write down how much here.', { name })}</p>${this.field('amount', h('Amount in {unit}', { unit: this.d.settings[this.unit] }), 'type="number" min="0" step="any" inputmode="decimal"')}`, this.foot('savePayout', h('Paid out'))]; }
+  sheetPayout(s) { const name = this.first(s.person); return [t('Pay out to {name}', { name }), `<p>${h('Give {name} the money, then write down how much here.', { name })}</p>${this.field('amount', h('Amount in {unit}', { unit: this.called(this.unit) }), 'type="number" min="0" step="any" inputmode="decimal"')}`, this.foot('savePayout', h('Paid out'))]; }
   do_savePayout() { const s = this._sheet, n = Number(s.amount) || 0; this.keep('pay_out', { person: s.person, amount: n }, t('{value} paid out', { value: this.say(n) })); }
   do_pay(x) { this.run('pay_statement', { id: x.id }, t('Paid and settled')); }
   do_aim(x) { const g = this.person(x.p).goal; this.open({ type: 'aim', person: x.p, title: g?.title || '', amount: g ? String(g.amount) : '', had: !!g }); }
@@ -1261,7 +1263,7 @@ nav .n{flex:none}
   sets() {
     const s = this.d.settings, on = (...keys) => keys.filter((k) => s[k]).length;
     return {
-      money: { icon: 'mdi:cash-multiple', name: t('Money or coins'), about: t('Everything is paid in {unit}', { unit: s[s.unit] }), keys: ['unit', 'money', 'coins', 'value', 'approve'] },
+      money: { icon: 'mdi:cash-multiple', name: t('Money or coins'), about: t('Everything is paid in {unit}', { unit: this.called(s.unit) }), keys: ['unit', 'money', 'coins', 'value', 'approve'] },
       privacy: { icon: 'mdi:shield-lock-outline', name: t('Who can see what'), about: s.bank_private ? t('Banks are private') : t('Everyone sees every bank'), keys: ['bank_private', 'bank_sensors', 'family'] },
       children: { icon: 'mdi:account-child-outline', name: t('What children can do'), about: t('{n} of {all} are on', { n: on('looks', 'claim', 'undo', 'early', 'goals', 'shop'), all: 6 }), keys: ['looks', 'undo', 'early', 'goals', 'shop', 'claim', 'claim_max', 'open_max'] },
       time: { icon: 'mdi:clock-outline', name: t('Time and late chores'), about: { full: t('Late chores pay in full'), half: t('Late chores pay half'), none: t('Late chores pay nothing') }[s.late], keys: ['late', 'carry', 'warn', 'reminder'] },
@@ -1271,7 +1273,7 @@ nav .n{flex:none}
   }
   do_settings(x) {
     const s = this.d.settings, now = Object.fromEntries(this.sets()[x.v].keys.map((k) => [k, typeof s[k] === 'number' ? (s[k] ? String(s[k]) : '') : s[k]]));
-    this.open({ type: 'settings', group: x.v, rate: '', ...now });
+    this.open({ type: 'settings', group: x.v, rate: '', ...now, ...(x.v === 'money' && { coins: this.called('coins') }) });
   }
   sheetSettings(s) {
     const many = 'type="number" min="0" max="99" step="1" inputmode="numeric"', pick = (k, label, list) => `<div class="f"><span>${label}</span><div class="chips">${list.map(([v, n]) => this.chip(k, v, esc(n), String(s[k] || (k === 'warn' ? '0' : '')) === String(v))).join('')}</div></div>`;
@@ -1301,7 +1303,7 @@ nav .n{flex:none}
   do_saveSettings() {
     const s = this._sheet, old = this.d.settings, turn = s.group === 'money' && s.unit !== old.unit;
     if (turn && !(Number(s.rate) > 0)) { s.error = t('Write what one coin is worth, so everyone keeps what they have'); return this.draw(); }
-    this.keep('settings', Object.fromEntries((turn ? [['rate', Number(s.rate)]] : []).concat(this.sets()[s.group].keys.filter((k) => !turn || k !== 'value').map((k) => [k, typeof old[k] === 'number' ? Number(s[k]) || 0 : k === 'reminder' ? s[k].slice(0, 5) : s[k]]))), t('Changes saved'));
+    this.keep('settings', Object.fromEntries((turn ? [['rate', Number(s.rate)]] : []).concat(this.sets()[s.group].keys.filter((k) => !turn || k !== 'value').map((k) => [k, typeof old[k] === 'number' ? Number(s[k]) || 0 : k === 'reminder' ? s[k].slice(0, 5) : k === 'coins' && [t('coins'), 'coins'].includes(s[k].trim().toLowerCase()) ? 'coins' : s[k]]))), t('Changes saved'));
   }
 }
 

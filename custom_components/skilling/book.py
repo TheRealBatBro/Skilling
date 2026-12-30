@@ -42,7 +42,7 @@ COPIED = ("title", "note", "icon", "value", "approve", "time_from", "time_to")
 DEFAULT_SETTINGS: dict[str, Any] = {
     "unit": MONEY,  # a family uses money or coins, never both
     "money": "kr",  # what they are called
-    "coins": "HA Coins",
+    "coins": "coins",  # this one is shown in each reader's language; a name of their own is kept as it is
     "approve": True,
     "reminder": "",  # "17:00", or empty for no reminder
     "value": 10.0,  # what a new chore starts out with
@@ -100,6 +100,7 @@ def _round(value: float) -> float:
 
 def empty() -> dict[str, Any]:
     return {
+        "form": 2,
         "settings": dict(DEFAULT_SETTINGS),
         "people": {},
         "chores": {},
@@ -133,6 +134,8 @@ class Book:
         self.data = {**empty(), **(data or {})}
         old = self.data["settings"]
         self.data["settings"] = {k: old.get(k, v) for k, v in DEFAULT_SETTINGS.items()}
+        if data and data.get("form", 1) < 2 and old.get("coins") == "HA Coins":
+            self.settings["coins"] = "coins"  # what they were called up to 0.2.0b1
         if "coin_rate" in old:
             self._one_currency(old)
         for item in (*self.data["chores"].values(), *self.data["tasks"].values()):
@@ -638,7 +641,7 @@ class Book:
         if not reward:
             raise ChoreError("That reward is no longer in the shop")
         if account["balance"] < reward["cost"]:
-            raise ChoreError("You need {missing} more", missing=f"{_round(reward['cost'] - account['balance']):g} {self.currency}")
+            raise ChoreError("You need {missing} more", missing=f"{_round(reward['cost'] - account['balance']):g}")
         self._post(person, -reward["cost"], "reward", reward["title"], icon=reward["icon"])
         claim = {"id": new_id(), "person": person, "title": reward["title"], "icon": reward["icon"],
                  "cost": reward["cost"], "at": self.now().isoformat(), "given": None}

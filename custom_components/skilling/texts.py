@@ -43,6 +43,7 @@ DA: dict[str, str] = {
     "Choose at least one parent": "Vælg mindst én forælder",
     "Skilling isn't set up yet": "Skilling er ikke sat op endnu",
     "There is no chore called “{title}” to do that with right now": "Der er ingen pligt, der hedder “{title}”, som det kan gøres med lige nu",
+    "coins": "mønter",
     # notifications
     "{name} finished a chore": "{name} har klaret en pligt",
     "{title}, worth {value}": "{title}, værd {value}",

@@ -164,9 +164,14 @@ class Manager:
     def language(self, person: str | None) -> str:
         return self.book.people.get(person or "", {}).get("lang") or self.hass.config.language
 
+    def currency(self, language: str | None) -> str:
+        """The money or the coins. Coins without a name of their own follow the language."""
+        name = self.book.currency
+        return tr(language, "coins", self.words) if name == "coins" else name
+
     def worth(self, person: str, amount: float) -> str:
         """An amount, written the way this reader writes it."""
-        return f"{number(self.language(person), amount)} {self.book.currency}"
+        return f"{number(self.language(person), amount)} {self.currency(self.language(person))}"
 
     def _notify(self, kind: str, data: dict[str, Any]) -> None:
         if not self.book.settings.get(TELL.get(kind, ""), True):

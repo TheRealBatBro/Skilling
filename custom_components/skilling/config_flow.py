@@ -17,6 +17,7 @@ from homeassistant.helpers.http import current_request
 
 from .book import COINS, DEFAULT_SETTINGS, LATE, MONEY, ROLE_MEMBER, ROLE_PARENT, ROLE_TABLET, THEMES, UNITS, Book
 from .const import DOMAIN, NAME
+from .texts import tr
 
 SIGNS = {"DKK": "kr", "NOK": "kr", "SEK": "kr", "ISK": "kr", "EUR": "€", "USD": "$", "GBP": "£", "CAD": "$", "AUD": "$", "NZD": "$", "PLN": "zł", "CZK": "Kč", "JPY": "¥"}
 FIRST_LOOK = {ROLE_PARENT: "adult", ROLE_MEMBER: "kids", ROLE_TABLET: "clean"}
@@ -71,6 +72,11 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
         self.people = {p: {k: v[k] for k in ("role", "theme", "notify", "allowance", "trusted", "parents")} for p, v in self.book.people.items()}
         return await self.async_step_currency()
 
+    def _called(self, unit: str) -> str:
+        """What the money or coins are called, in this language."""
+        name = self.settings[unit]
+        return tr(self.hass.config.language, "coins") if name == "coins" else name
+
     def _form(self, step: str, fields: dict[Any, Any], errors: dict[str, str] | None = None, **words: str) -> ConfigFlowResult:
         people = len([p for p in self.people.values() if p["role"] != ROLE_TABLET]) or 1
         total = 3 + people + len(PAGES)
@@ -105,9 +111,11 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
                 if turns:
                     for person in self.people.values():
                         person["allowance"] = round(person["allowance"] * (self.rate if unit == MONEY else 1 / self.rate), 2)
-                self.settings.update({**user_input, unit: name})
+                # the plain word is kept as it is, so it follows each reader's language
+                plain = unit == COINS and name.casefold() in ("coins", tr(self.hass.config.language, "coins"))
+                self.settings.update({**user_input, unit: "coins" if plain else name})
                 return await self.async_step_family()
-        now = {**self.settings, **(user_input or {})}
+        now = {**self.settings, unit: self._called(unit), **(user_input or {})}
         self.step = 2
         fields: dict[Any, Any] = {vol.Required(unit, default=now[unit]): sel.TextSelector()}
         if turns:
@@ -184,7 +192,7 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
                     sel.EntitySelectorConfig(include_entities=parents, multiple=True))
         self.step += 1
         state = self.hass.states.get(person)
-        return self._form("person", fields, name=state.name if state else person.removeprefix("person."), unit=self.settings[self.settings["unit"]])
+        return self._form("person", fields, name=state.name if state else person.removeprefix("person."), unit=self._called(self.settings["unit"]))
 
     # ── everything else ────────────────────────────────────────────────
     async def _next_page(self) -> ConfigFlowResult:

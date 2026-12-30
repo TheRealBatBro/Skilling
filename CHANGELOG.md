@@ -2,6 +2,10 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.0b2
+
+- Coins are simply called coins, in each person's language, unless you give them a name of your own
+
 ## 0.2.0b1
 
 - **15 looks**, three for each age, with moving scenery, their own coins and live previews when you choose

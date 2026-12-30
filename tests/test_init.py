@@ -369,3 +369,15 @@ async def test_notifications_can_be_turned_off(hass, family, entry):
         await do(family, "adjust", person=EMMA, amount=1)
         await hass.async_block_till_done()
         assert len(calls) == count
+
+
+async def test_coins_follow_the_language(hass, family, entry):
+    manager = entry.runtime_data
+    await do(family, "settings", unit="coins", rate=1)
+    assert manager.currency("da") == "mønter" and manager.currency("en") == "coins"
+    hass.config.language = "da"
+    start = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id})
+    await answer(hass, start)
+    assert manager.book.settings["coins"] == "coins"  # shown as "mønter" in the guide, and still follows the language
+    await do(family, "settings", coins="Stars")
+    assert manager.currency("da") == "Stars"

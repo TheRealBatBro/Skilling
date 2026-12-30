@@ -187,7 +187,7 @@ def test_money_adds_up_without_float_dust(book):
 def test_rewards_and_goal(book):
     book.save_reward({"title": "Movie night", "cost": 20})
     reward = next(iter(book.data["rewards"]))
-    with pytest.raises(ChoreError, match="20 kr more"):
+    with pytest.raises(ChoreError, match="20 more"):
         book.redeem(EMMA, reward)
     book.adjust(EMMA, 30, "")
     book.redeem(EMMA, reward)
@@ -279,7 +279,7 @@ def test_errors_carry_their_text_for_translation(book):
     book.save_reward({"title": "Movie", "cost": 20})
     with pytest.raises(ChoreError) as err:
         book.redeem(EMMA, next(iter(book.data["rewards"])))
-    assert err.value.text == "You need {missing} more" and err.value.values["missing"] == "20 kr"
+    assert err.value.text == "You need {missing} more" and err.value.values["missing"] == "20"
 
 
 def test_data_from_before_time_slots(book, clock):
@@ -347,7 +347,7 @@ def test_money_becomes_coins_and_back(book, clock):
     book.set_settings(unit="coins", rate=0.5)
     emma, (row,), (reward,) = book.people[EMMA], book.data["ledger"], book.data["rewards"].values()
     assert (emma["balance"], emma["allowance"], emma["goal"]["amount"], row["amount"], reward["cost"]) == (20, 100, 800, 20, 40)
-    assert {c["value"] for c in book.chores.values()} == {20} and book.settings["value"] == 20 and book.currency == "HA Coins"
+    assert {c["value"] for c in book.chores.values()} == {20} and book.settings["value"] == 20 and book.currency == "coins"
     clock.days(31); book.roll()
     book.pay_statement(book.data["statements"][0]["id"])
     assert book.people[EMMA]["balance"] == 120  # coins are kept, so there is nothing to hand over
@@ -394,3 +394,11 @@ def test_an_old_bank_with_only_money_stays_money(clock):
     data["people"][EMMA]["coins"] = 0.0
     book = Book(data, clock)
     assert book.settings["unit"] == "money" and book.people[EMMA]["balance"] == 15
+
+
+def test_coins_lose_their_old_name_once(clock):
+    assert Book(old_book(), clock).settings["coins"] == "coins"
+    assert Book(old_book(coins="Stars"), clock).settings["coins"] == "Stars"
+    book = Book(old_book(), clock)
+    book.set_settings(coins="HA Coins")  # somebody who wants that name can have it
+    assert Book(book.data, clock).settings["coins"] == "HA Coins"

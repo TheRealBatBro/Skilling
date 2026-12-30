@@ -80,7 +80,7 @@ class PersonBankSensor(SkillingSensor):
 
     @property
     def native_unit_of_measurement(self) -> str | None:
-        return self.manager.book.currency if self.entity_description.bank else None
+        return self.manager.currency(self.hass.config.language) if self.entity_description.bank else None
 
     @property
     def native_value(self) -> float | int:

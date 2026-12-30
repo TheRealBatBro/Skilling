@@ -353,7 +353,6 @@
  "Banks, chores, goals and rewards are all changed over, so everyone keeps what they have.": "Banker, pligter, mål og belønninger regnes alle om, så alle beholder det, de har.",
  "Blueprint": "Tegning",
  "Currency": "Valuta",
- "Every new version tells here what it added": "Hver ny version fortæller her, hvad der er kommet til",
  "Everything is paid in {unit}": "Alt betales i {unit}",
  "Fixed pocket money each month, in {unit}": "Faste lommepenge hver måned, i {unit}",
  "Garden": "Have",
@@ -377,9 +376,11 @@
  "What are the coins called?": "Hvad hedder mønterne?",
  "What does the family use?": "Hvad bruger familien?",
  "What is one coin worth in {money}?": "Hvad er én mønt værd i {money}?",
- "What’s new": "Nyheder",
  "What’s new in {version}": "Nyt i {version}",
  "Worth in {unit}": "Værdi i {unit}",
  "Write what one coin is worth, so everyone keeps what they have": "Skriv, hvad én mønt er værd, så alle beholder det, de har",
- "{month} is over": "{month} er slut"
+ "{month} is over": "{month} er slut",
+ "coins": "mønter",
+ "Just coins": "Bare mønter",
+ "Coins are simply called coins, unless you give them a name": "Mønter hedder bare mønter, medmindre du giver dem et navn"
 }

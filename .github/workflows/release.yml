@@ -1,6 +1,8 @@
 name: Release
 
 # Publishes a GitHub release whenever the version in manifest.json changes.
+# Versions look like Home Assistant's: 0.2.0b0 is a beta and becomes a pre-release,
+# which is only offered to those who ask for betas. 0.2.0 is offered to everyone.
 # HACS reads these releases, so Home Assistant offers the new version under
 # Settings -> Updates with these release notes, instead of a "Redownload".
 
@@ -22,7 +24,13 @@ jobs:
           fetch-depth: 0
       - name: Read version
         id: version
-        run: echo "version=$(jq -r .version custom_components/skilling/manifest.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(jq -r .version custom_components/skilling/manifest.json)
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(b[0-9]+)?$ ]]; then
+            echo "::error::$version is not a version like 0.2.0 or 0.2.0b0"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *b* ]]; then echo "kind=--prerelease"; else echo "kind=--latest"; fi >> "$GITHUB_OUTPUT"
       - name: Release notes from CHANGELOG.md
         run: |
           awk -v v="${{ steps.version.outputs.version }}" '
@@ -35,9 +43,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          KIND: ${{ steps.version.outputs.kind }}
         run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "v$VERSION already released"
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "$VERSION already released"
           else
-            gh release create "v$VERSION" --title "v$VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+            gh release create "$VERSION" $KIND --title "$VERSION" --notes-file notes.md --target "$GITHUB_SHA"
           fi

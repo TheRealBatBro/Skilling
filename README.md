@@ -73,6 +73,13 @@ People come from **Settings → People** in Home Assistant. A person needs a Hom
 > [!NOTE]
 > Until Skilling is in the Marketplace's own list, Home Assistant can't show its icon before you've downloaded it. It appears after the restart.
 
+### Versions and betas
+
+> [!IMPORTANT]
+> Skilling is in beta. It works, but things can still change, so take a backup before you update.
+
+Versions are written like Home Assistant's own: `0.2.0b0` is the first beta of 0.2.0, and `0.2.0` is the finished version. To be offered new betas, turn on the **Pre-release** switch on Skilling's device under the Marketplace (or HACS) integration. The switch is disabled at first, so enable the entity before you turn it on. [What's new in each version](CHANGELOG.md)
+
 To install by hand, copy `custom_components/skilling` to `config/custom_components` and continue from step 2.
 
 ## Make it yours

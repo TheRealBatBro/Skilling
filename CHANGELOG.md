@@ -1,8 +1,10 @@
 # Changelog
 
-## 1.0.0
+Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
-First version.
+## 0.2.0b0
+
+The first public beta. Please [tell what doesn't work](https://github.com/TheRealBatBro/Skilling/issues).
 
 - The Skilling page with today, bank, family and manage, and links to each
 - Chores for anyone, one person, in turns or one each; once or repeating; with an optional time slot

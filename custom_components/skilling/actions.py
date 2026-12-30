@@ -40,7 +40,7 @@ PERSON = {vol.Required("person"): cv.entity_domain("person")}
 TASK = {vol.Required("task"): str}
 
 SWITCHES = (
-    "bank_private", "bank_sensors", "family", "looks", "claim", "undo", "early", "goals", "shop", "carry",
+    "parent_bank", "bank_private", "bank_sensors", "family", "looks", "claim", "undo", "early", "goals", "shop", "carry",
     "tell_new", "tell_start", "tell_waiting", "tell_answer", "tell_bonus", "tell_month",
     "levels", "streaks", "ranking", "cheer", "motion",
 )

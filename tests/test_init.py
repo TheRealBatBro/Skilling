@@ -90,7 +90,7 @@ async def test_the_guide_asks_for_every_setting():
     from custom_components.skilling.book import DEFAULT_SETTINGS
     from custom_components.skilling.config_flow import PAGES
 
-    asked = {k for keys in PAGES.values() for k in keys} | {"unit", "money", "coins", "value", "approve"}
+    asked = {k for keys in PAGES.values() for k in keys} | {"unit", "money", "coins", "value", "approve", "parent_bank"}
     assert asked == set(DEFAULT_SETTINGS)
 
 
@@ -261,7 +261,7 @@ async def test_danish_names(hass, hass_admin_user):
     e.add_to_hass(hass)
     assert await async_setup_component(hass, "http", {}) and await hass.config_entries.async_setup(e.entry_id)
     e.runtime_data.book.set_person(ANNA, role="parent")
-    e.runtime_data.book.set_settings(bank_sensors=True)
+    e.runtime_data.book.set_settings(bank_sensors=True, parent_bank=True)
     e.runtime_data.changed()
     await hass.async_block_till_done()
     assert hass.states.get("sensor.skilling_anna_bank").attributes["friendly_name"] == "Anna bank"
@@ -333,6 +333,19 @@ async def test_bank_sensors_are_a_choice(hass, family):
         await hass.async_block_till_done()
         assert (hass.states.get("sensor.skilling_emma_bank") is not None) is on
         assert hass.states.get("sensor.skilling_emma_left")
+
+
+async def test_parents_have_no_bank_unless_wanted(hass, family, entry):
+    book = entry.runtime_data.book
+    for on in (False, True, False):
+        await do(family, "settings", parent_bank=on, bank_sensors=True)
+        await hass.async_block_till_done()
+        assert (hass.states.get("sensor.skilling_anna_bank") is not None) is on
+        assert hass.states.get("sensor.skilling_anna_left") and hass.states.get("sensor.skilling_emma_bank")
+        await do(family, "adjust", ok=on, person=ANNA, amount=5)
+    view = book.snapshot()
+    assert book.people[ANNA]["balance"] == 5 and view["people"][ANNA]["balance"] == 0 and not view["people"][ANNA]["bank"]
+    assert not [r for r in view["ledger"] if r["person"] == ANNA]
 
 
 async def test_parents_decide_what_children_can_do(hass, family, entry, hass_ws_client, hass_read_only_access_token):

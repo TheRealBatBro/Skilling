@@ -31,11 +31,11 @@ Skilling gives your family its own page in Home Assistant. Every finished chore 
 <tr><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/shield-check.png" width="48" alt=""><br><b>Parents decide</b><br><sub>Approve chores from the phone, and choose what children can see and do</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/bell-ring.png" width="48" alt=""><br><b>Month end</b><br><sub>The month is added up and sent to the parents, who pay with one tap</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/fire.png" width="48" alt=""><br><b>Worth coming back to</b><br><sub>Levels, days in a row, savings goals and a little party when the list is empty</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/translate.png" width="48" alt=""><br><b>Your language</b><br><sub>English and Danish, following each person's profile. Add your own from the page</sub></td></tr>
 </table>
 
-## 15 looks, from preschool to parents
+## 50 looks, from preschool to parents
 
-Three for each age, in light and dark, with scenery that moves and coins of their own. Everyone picks theirs from live previews. Small kids get big pictures and big buttons; adults get a list.
+Ten for each age, in light and dark, with scenery that moves and coins of their own. Everyone picks theirs from live previews. Small kids get big pictures and big buttons; adults get a list.
 
-<p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/looks.webp" alt="The 15 looks: Sky, Meadow and Space for small kids, Under the sea, Jungle and Arcade for bigger kids, Glow, Sunset drive and Night city for teens, Garden, Northern lights and Mountains for adults, and Simple, Sand and Blueprint"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/looks.webp" alt="The 50 looks, ten for each age: among them Dino valley and Penguin party for small kids, Pirates and Ninja cats for bigger kids, Lo-fi cat and Capybara spa for teens, Laundry day and Lighthouse for adults, and clean ones in soft colours like Sage, Clay and Plum"></p>
 
 ## On the kitchen wall
 
@@ -89,7 +89,7 @@ Everything is under **Manage → Settings**, and only parents can open it.
 
 | | You choose |
 |---|---|
-| **Money or coins** | Which of them the family uses and what it's called, what a new chore starts at, and whether it needs approval. Switch at any time: everything is changed over, so everyone keeps what they have |
+| **Money or coins** | Which of them the family uses and what it's called, what a new chore starts at, whether it needs approval, and whether parents have a bank too (off from the start). Switch at any time: everything is changed over, so everyone keeps what they have |
 | **Who can see what** | Private banks (on from the start), whether children see how the others are doing, and sensors of the balances (off from the start) |
 | **What children can do** | Choose a look, undo, finish early, save for a goal, buy rewards, save an open chore for later, and how many open chores they can take |
 | **Time and late chores** | Late chores pay everything, half or nothing; what happens to chores that weren't done; reminders |

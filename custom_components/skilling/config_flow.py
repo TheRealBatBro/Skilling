@@ -151,6 +151,7 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
             elif set(self.people) - set(chosen) and self.book:
                 errors["base"] = "missing"  # leaving out would empty a bank, so that is done on the page
             else:
+                self.settings["parent_bank"] = user_input["parent_bank"]
                 before, self.people = self.people, {}
                 for role, people in roles.items():
                     for person in people:
@@ -165,6 +166,7 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
             vol.Required("parents", default=roles[ROLE_PARENT]): PEOPLE,
             vol.Optional("children", default=roles[ROLE_MEMBER]): PEOPLE,
             vol.Optional("screens", default=roles[ROLE_TABLET]): PEOPLE,
+            vol.Required("parent_bank", default=(user_input or self.settings)["parent_bank"]): sel.BooleanSelector(),
         }, errors)
 
     async def async_step_person(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -184,7 +186,8 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
                 sel.SelectOptionDict(value=p, label=p.removeprefix("mobile_app_").replace("_", " ")) for p in phones]
             fields[vol.Required("notify", default=now["notify"] or NO_PHONE)] = sel.SelectSelector(
                 sel.SelectSelectorConfig(options=options, translation_key="phone", mode=sel.SelectSelectorMode.DROPDOWN))
-        fields[vol.Required("allowance", default=now["allowance"])] = _number(1_000_000, "any")
+        if now["role"] == ROLE_MEMBER or self.settings["parent_bank"]:
+            fields[vol.Required("allowance", default=now["allowance"])] = _number(1_000_000, "any")
         if now["role"] == ROLE_MEMBER:
             fields[vol.Required("trusted", default=now["trusted"])] = sel.BooleanSelector()
             if len(parents) > 1:

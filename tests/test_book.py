@@ -402,3 +402,30 @@ def test_coins_lose_their_old_name_once(clock):
     book = Book(old_book(), clock)
     book.set_settings(coins="HA Coins")  # somebody who wants that name can have it
     assert Book(book.data, clock).settings["coins"] == "HA Coins"
+
+
+def test_a_parent_has_no_bank_unless_wanted(book, clock):
+    chore = add(book, assign="open", repeat="daily", approve=False)
+    first = next(t for t in book.tasks.values() if t["chore"] == chore)
+    book.complete(first["id"], ANNA)
+    figures = book.figures(ANNA)
+    assert book.people[ANNA]["balance"] == 0 and (figures["month_chores"], book.people[ANNA]["done"]) == (1, 1)
+    # turning the bank on later neither pays for it nor takes anything when it's undone
+    book.set_settings(parent_bank=True)
+    book.undo(first["id"])
+    assert book.people[ANNA]["balance"] == 0 and book.figures(ANNA)["month_chores"] == 0
+    book.complete(first["id"], ANNA)
+    assert book.people[ANNA]["balance"] == 10
+    book.set_settings(parent_bank=False)
+    book.undo(first["id"])
+    assert book.people[ANNA]["balance"] == 0
+    for deny in (lambda: book.adjust(ANNA, 5, ""), lambda: book.pay_out(ANNA, 5), lambda: book.set_goal(ANNA, "Bike", 5)):
+        with pytest.raises(ChoreError, match="no bank"):
+            deny()
+
+
+def test_the_month_leaves_parents_out(book, clock):
+    book.set_person(ANNA, allowance=50.0)
+    book.set_person(EMMA, allowance=50.0)
+    clock.days(30); book.roll()
+    assert [s["person"] for s in book.data["statements"]] == [EMMA] and book.people[ANNA]["balance"] == 0

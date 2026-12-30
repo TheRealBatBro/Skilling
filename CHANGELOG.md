@@ -2,6 +2,14 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.0b6
+
+- 35 new looks, so there are ten for each age, all with moving scenery in light and dark
+- The clean looks come in soft colours too: Sage, Mist, Dusty rose, Lavender, Clay, Butter and Plum
+- Choosing a look shows one age at a time
+- Parents no longer have a bank: they do chores without being paid for them. Turn it on in Manage, Settings, Money or coins, or in the setup guide. What was in a parent's bank is kept, and comes back when it's turned on
+- Undoing a chore takes back exactly what it paid
+
 ## 0.2.0b5
 
 - After an update, pages that are already open load the new version by themselves, once nobody is in the middle of something

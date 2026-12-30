@@ -43,10 +43,12 @@
         "data": {
           "parents": "Forældre",
           "children": "Børn",
-          "screens": "Fælles skærme"
+          "screens": "Fælles skærme",
+          "parent_bank": "Forældre har også en bank"
         },
         "data_description": {
-          "screens": "Fx en tablet på væggen. Den kan krydse pligter af for alle."
+          "screens": "Fx en tablet på væggen. Den kan krydse pligter af for alle.",
+          "parent_bank": "Når det er slået fra, laver forældre pligter uden at få penge for dem."
         }
       },
       "person": {
@@ -283,18 +285,53 @@
         "tots": "Små børn: Himmel",
         "meadow": "Små børn: Blomstereng",
         "space": "Små børn: Rummet",
+        "dinos": "Små børn: Dinodalen",
+        "farm": "Små børn: Den skøre bondegård",
+        "candy": "Små børn: Slikland",
+        "choochoo": "Små børn: Futtog",
+        "monsters": "Små børn: Små monstre",
+        "ducks": "Små børn: Badetid",
+        "penguins": "Små børn: Pingvinfest",
         "kids": "Større børn: Under havet",
         "jungle": "Større børn: Jungle",
         "arcade": "Større børn: Arkade",
+        "pirates": "Større børn: Pirater",
+        "slime": "Større børn: Slimlaboratoriet",
+        "robots": "Større børn: Robotter",
+        "ghosts": "Større børn: Skøre spøgelser",
+        "snacks": "Større børn: Snackangreb",
+        "dragons": "Større børn: Drageborgen",
+        "ninjas": "Større børn: Ninjakatte",
         "teen": "Teenager: Glød",
         "sunset": "Teenager: Solnedgang",
         "city": "Teenager: Storby",
+        "lofi": "Teenager: Lo-fi-kat",
+        "mixtape": "Teenager: Mixtape",
+        "lavalamp": "Teenager: Lavalampe",
+        "capybara": "Teenager: Flodsvin i spa",
+        "boba": "Teenager: Bubble tea",
+        "disco": "Teenager: Disko",
+        "doodles": "Teenager: Kruseduller",
         "adult": "Voksen: Have",
         "nordic": "Voksen: Nordlys",
         "peaks": "Voksen: Bjerge",
+        "coffee": "Voksen: Kaffe først",
+        "lake": "Voksen: Stille sø",
+        "laundry": "Voksen: Vaskedag",
+        "housecat": "Voksen: Huskat",
+        "autumn": "Voksen: Efterår",
+        "lanterns": "Voksen: Lanterner",
+        "coast": "Voksen: Fyrtårn",
         "clean": "Enkel: Ren",
         "sand": "Enkel: Sand",
-        "blueprint": "Enkel: Tegning"
+        "blueprint": "Enkel: Tegning",
+        "sage": "Enkel: Salvie",
+        "fog": "Enkel: Dis",
+        "rose": "Enkel: Gammelrosa",
+        "lavender": "Enkel: Lavendel",
+        "clay": "Enkel: Ler",
+        "butter": "Enkel: Smør",
+        "plum": "Enkel: Blomme"
       }
     },
     "phone": {

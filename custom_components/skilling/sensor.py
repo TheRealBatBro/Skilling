@@ -38,7 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SkillingEntry, async_add
     def follow() -> None:
         """Sensors come and go with the people in the book, and with the choice to show their banks."""
         banks = manager.book.settings["bank_sensors"]
-        now = {f"{person}_{d.key}": (person, d) for person in sorted(manager.book.earners()) for d in PERSON_SENSORS if banks or not d.bank}
+        now = {f"{person}_{d.key}": (person, d) for person in sorted(manager.book.earners()) for d in PERSON_SENSORS if not d.bank or (banks and manager.book.has_bank(person))}
         registry = er.async_get(hass)
         for old in er.async_entries_for_config_entry(registry, entry.entry_id):
             if old.unique_id.startswith("person.") and old.unique_id not in now:

@@ -23,9 +23,12 @@ ROLE_MEMBER = "member"
 ROLE_TABLET = "tablet"  # a shared screen: may tick off chores for anyone, nothing else
 ROLES = (ROLE_PARENT, ROLE_MEMBER, ROLE_TABLET)
 
-THEMES = (  # three looks for each age
-    "tots", "meadow", "space", "kids", "jungle", "arcade", "teen", "sunset", "city",
-    "adult", "nordic", "peaks", "clean", "sand", "blueprint",
+THEMES = (  # ten looks for each age
+    "tots", "meadow", "space", "dinos", "farm", "candy", "choochoo", "monsters", "ducks", "penguins",
+    "kids", "jungle", "arcade", "pirates", "slime", "robots", "ghosts", "snacks", "dragons", "ninjas",
+    "teen", "sunset", "city", "lofi", "mixtape", "lavalamp", "capybara", "boba", "disco", "doodles",
+    "adult", "nordic", "peaks", "coffee", "lake", "laundry", "housecat", "autumn", "lanterns", "coast",
+    "clean", "sand", "blueprint", "sage", "fog", "rose", "lavender", "clay", "butter", "plum",
 )
 ASSIGN = ("open", "person", "rotate", "each")
 REPEAT = ("once", "daily", "weekly", "monthly", "interval")
@@ -46,6 +49,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "approve": True,
     "reminder": "",  # "17:00", or empty for no reminder
     "value": 10.0,  # what a new chore starts out with
+    "parent_bank": False,  # parents do chores too, but without being paid for them
     # who can see what
     "bank_private": True,  # a bank is for its owner and the parents
     "bank_sensors": False,  # everyone with a login can read a sensor, so this is a choice of its own
@@ -269,6 +273,17 @@ class Book:
 
     def earners(self) -> list[str]:
         return [p for p, v in self.people.items() if v["role"] != ROLE_TABLET]
+
+    def has_bank(self, person: str | None) -> bool:
+        """Shared screens never have a bank, and parents only when the family wants it."""
+        role = self.people.get(person or "", {}).get("role")
+        return role == ROLE_MEMBER or (role == ROLE_PARENT and self.settings["parent_bank"])
+
+    def _account(self, person: str | None) -> dict[str, Any]:
+        found = self._person(person)
+        if not self.has_bank(person):
+            raise ChoreError("Parents have no bank here. It can be turned on under Settings")
+        return found
 
     def parents_of(self, person: str) -> list[str]:
         """The parents who approve for, and pay, this person."""
@@ -552,7 +567,7 @@ class Book:
     def _settle(self, task: dict[str, Any], parent: str | None) -> None:
         task.update(status=DONE, by=parent)
         self.people[task["person"]]["done"] += 1
-        self._post(task["person"], task["value"], "chore", task["title"], task=task["id"], icon=task["icon"])
+        self._post(task["person"], task["value"] if self.has_bank(task["person"]) else 0.0, "chore", task["title"], task=task["id"], icon=task["icon"])
         self._emit("completed", person=task["person"], task=dict(task))
 
     def undo(self, task_id: str) -> None:
@@ -562,7 +577,9 @@ class Book:
             person = self.people.get(task["person"])
             if person:
                 person["done"] = max(0, person["done"] - 1)
-                self._post(task["person"], -task["value"], "undo", task["title"], task=task["id"], icon=task["icon"])
+                # what it paid back then, which for a parent may have been nothing
+                paid = [r["amount"] for r in self.data["ledger"] if r.get("task") == task["id"] and r["person"] == task["person"]]
+                self._post(task["person"], -sum(paid) if paid else -task["value"], "undo", task["title"], task=task["id"], icon=task["icon"])
         elif task["status"] != PENDING:
             raise ChoreError("Only a finished chore can be undone")
         if "full" in task:
@@ -594,14 +611,14 @@ class Book:
         account = self.people[person]
         account["balance"] = _round(account["balance"] + amount)
         now = self.now()
-        if amount or kind == "chore":
+        if amount or kind in ("chore", "undo"):
             self.data["ledger"].append(
                 {"id": new_id(), "at": now.isoformat(), "month": now.strftime("%Y-%m"), "person": person,
                  "amount": amount, "kind": kind, "text": text, **more}
             )
 
     def adjust(self, person: str, amount: float, text: str) -> None:
-        self._person(person)
+        self._account(person)
         if not amount:
             raise ChoreError("Enter an amount")
         self._post(person, amount, "bonus" if amount > 0 else "deduct", text.strip())
@@ -609,7 +626,7 @@ class Book:
 
     def pay_out(self, person: str, amount: float) -> None:
         """Hand over money now, outside the month statement."""
-        account = self._person(person)
+        account = self._account(person)
         amount = _round(amount)
         if amount <= 0 or amount > account["balance"]:
             raise ChoreError("There isn't that much money in the bank")
@@ -617,7 +634,7 @@ class Book:
         self._emit("paid", person=person, amount=amount)
 
     def set_goal(self, person: str, title: str, amount: float) -> None:
-        account = self._person(person)
+        account = self._account(person)
         if not title.strip() or amount <= 0:
             account["goal"] = None
         else:
@@ -636,7 +653,7 @@ class Book:
         self.data["rewards"].pop(reward_id, None)
 
     def redeem(self, person: str, reward_id: str) -> None:
-        account = self._person(person)
+        account = self._account(person)
         reward = self.data["rewards"].get(reward_id)
         if not reward:
             raise ChoreError("That reward is no longer in the shop")
@@ -671,7 +688,7 @@ class Book:
 
     def _close_month(self, month: str) -> None:
         made = []
-        for person in self.earners():
+        for person in filter(self.has_bank, self.earners()):
             if self.people[person]["allowance"]:
                 self._post(person, self.people[person]["allowance"], "allowance", "", month=month)
             rows = [r for r in self.data["ledger"] if r["person"] == person and r["month"] == month]
@@ -695,6 +712,8 @@ class Book:
             if statement["paid"]:
                 raise ChoreError("That month is already paid")
             person = statement["person"]
+            if person in self.people:
+                self._account(person)
             if person in self.people and self.settings["unit"] == MONEY:
                 amount = min(statement["amount"], max(0.0, self.people[person]["balance"]))
                 self._post(person, -amount, "statement", statement["month"])
@@ -764,7 +783,7 @@ class Book:
             if locked(person):
                 value = {**{k: v for k, v in value.items() if k not in BANK}, "locked": True}
             if hidden(person):
-                value = {k: value[k] for k in ("role", "theme")} | {
+                value = {k: value[k] for k in ("role", "theme", "bank")} | {
                     "locked": True, "hidden": True, "away": False, "trusted": False, "parents": [],
                     "done": 0, "left": 0, "done_today": 0, "waiting": 0, "streak": 0, "month_chores": 0}
             people[person] = value
@@ -781,16 +800,19 @@ class Book:
     def snapshot(self) -> dict[str, Any]:
         """Everything the screens need."""
         recent = (self.today() - timedelta(days=45)).isoformat()
+        bank = {p: self.has_bank(p) for p in self.people}
+        rows = lambda name: [r for r in self.data[name] if bank.get(r["person"], True)]  # noqa: E731
         return {
             "today": self.today().isoformat(),
             "settings": self.data["settings"],
             "words_rev": self.data["words_rev"],
             "languages": {lang: len(words) for lang, words in self.data["words"].items()},
-            "people": {p: {**v, **self.figures(p), **({} if self.settings["streaks"] else {"streak": 0})} for p, v in self.people.items()},
+            "people": {p: {**v, **self.figures(p), **({} if self.settings["streaks"] else {"streak": 0}), "bank": bank[p],
+                           **({} if bank[p] else {"balance": 0.0, "month_sum": 0.0, "goal": None})} for p, v in self.people.items()},
             "chores": [c for c in self.chores.values() if c["repeat"] != "once" or any(t["chore"] == c["id"] and t["status"] == OPEN for t in self.tasks.values())],
             "tasks": [t for t in self.tasks.values() if t["status"] in (OPEN, PENDING) or (t["status"] == DONE and t["date"] >= recent)],
-            "ledger": self.data["ledger"][-400:],
+            "ledger": rows("ledger")[-400:],
             "rewards": list(self.data["rewards"].values()),
-            "claims": self.data["claims"][-60:],
-            "statements": self.data["statements"][-120:],
+            "claims": rows("claims")[-60:],
+            "statements": rows("statements")[-120:],
         }

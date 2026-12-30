@@ -25,6 +25,7 @@ DA: dict[str, str] = {
     "That chore isn't waiting for approval": "Den pligt venter ikke på godkendelse",
     "Only a finished chore can be undone": "Kun en klaret pligt kan fortrydes",
     "Enter an amount": "Skriv et beløb",
+    "Parents have no bank here. It can be turned on under Settings": "Forældre har ingen bank her. Det kan slås til under Indstillinger",
     "There isn't that much money in the bank": "Så mange penge er der ikke i banken",
     "Write what one coin is worth, so everyone keeps what they have": "Skriv, hvad én mønt er værd, så alle beholder det, de har",
     "Give the reward a name and a price": "Giv belønningen et navn og en pris",

@@ -43,10 +43,12 @@
         "data": {
           "parents": "Parents",
           "children": "Children",
-          "screens": "Shared screens"
+          "screens": "Shared screens",
+          "parent_bank": "Parents have a bank too"
         },
         "data_description": {
-          "screens": "Like a tablet on the wall. It can tick off chores for anyone."
+          "screens": "Like a tablet on the wall. It can tick off chores for anyone.",
+          "parent_bank": "Leave it off, and parents do chores without being paid for them."
         }
       },
       "person": {
@@ -283,18 +285,53 @@
         "tots": "Small kids: Sky",
         "meadow": "Small kids: Meadow",
         "space": "Small kids: Space",
+        "dinos": "Small kids: Dino valley",
+        "farm": "Small kids: Silly farm",
+        "candy": "Small kids: Candy land",
+        "choochoo": "Small kids: Choo-choo",
+        "monsters": "Small kids: Little monsters",
+        "ducks": "Small kids: Bath time",
+        "penguins": "Small kids: Penguin party",
         "kids": "Bigger kids: Under the sea",
         "jungle": "Bigger kids: Jungle",
         "arcade": "Bigger kids: Arcade",
+        "pirates": "Bigger kids: Pirates",
+        "slime": "Bigger kids: Slime lab",
+        "robots": "Bigger kids: Robots",
+        "ghosts": "Bigger kids: Silly ghosts",
+        "snacks": "Bigger kids: Snack attack",
+        "dragons": "Bigger kids: Dragon castle",
+        "ninjas": "Bigger kids: Ninja cats",
         "teen": "Teen: Glow",
         "sunset": "Teen: Sunset drive",
         "city": "Teen: Night city",
+        "lofi": "Teen: Lo-fi cat",
+        "mixtape": "Teen: Mixtape",
+        "lavalamp": "Teen: Lava lamp",
+        "capybara": "Teen: Capybara spa",
+        "boba": "Teen: Boba",
+        "disco": "Teen: Disco",
+        "doodles": "Teen: Doodles",
         "adult": "Adult: Garden",
         "nordic": "Adult: Northern lights",
         "peaks": "Adult: Mountains",
+        "coffee": "Adult: Coffee first",
+        "lake": "Adult: Still lake",
+        "laundry": "Adult: Laundry day",
+        "housecat": "Adult: House cat",
+        "autumn": "Adult: Autumn",
+        "lanterns": "Adult: Lanterns",
+        "coast": "Adult: Lighthouse",
         "clean": "Clean: Simple",
         "sand": "Clean: Sand",
-        "blueprint": "Clean: Blueprint"
+        "blueprint": "Clean: Blueprint",
+        "sage": "Clean: Sage",
+        "fog": "Clean: Mist",
+        "rose": "Clean: Dusty rose",
+        "lavender": "Clean: Lavender",
+        "clay": "Clean: Clay",
+        "butter": "Clean: Butter",
+        "plum": "Clean: Plum"
       }
     },
     "phone": {

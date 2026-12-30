@@ -79,7 +79,7 @@ def test_language_choice():
 
 
 def test_looks_match():
-    """The page, the server and the setup guide know the same looks, three in each group."""
+    """The page, the server and the setup guide know the same looks, ten in each group."""
     from collections import Counter
 
     from custom_components.skilling.book import THEMES
@@ -88,4 +88,4 @@ def test_looks_match():
     scenes = re.findall(r"^  (\w+): \(", re.search(r"const SCENES = {(.*?)^};", JS, re.S | re.M).group(1), re.M)
     guide = json.loads((HERE / "translations" / "en.json").read_text(encoding="utf-8"))["selector"]["look"]["options"]
     assert {k for k, _ in page} == set(THEMES) == set(guide) == {*scenes, "clean"}
-    assert set(Counter(g for _, g in page).values()) == {3}
+    assert set(Counter(g for _, g in page).values()) == {10}

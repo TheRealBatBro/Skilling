@@ -185,14 +185,14 @@ class Manager:
             return {"title": task["title"], "value": self.worth(reader, task["value"])}
 
         def worded(reader: str) -> str:
-            return "{title}, worth {value}" if task["value"] else "{title}"
+            return "{title}, worth {value}" if task["value"] and (not task["person"] or self.book.has_bank(task["person"])) else "{title}"
 
         if kind == "pending":
             for parent in self.book.parents_of(person):
                 if parent != person:
                     self._send(parent, "{name} finished a chore", worded(parent), tag, {"name": name, **about(parent)}, approve=task["id"])
         elif kind == "approved":
-            self._send(person, "Chore approved", "{title}: {value} is in your bank" if task["value"] else "{title}", tag, about(person))
+            self._send(person, "Chore approved", "{title}: {value} is in your bank" if task["value"] and self.book.has_bank(person) else "{title}", tag, about(person))
             for parent in self.book.parents_of(person):
                 self._clear(parent, tag)
         elif kind == "rejected":

@@ -63,7 +63,11 @@ DA: dict[str, str] = {
     "{count} chores left today": "{count} pligter tilbage i dag",
     "It's time": "Så er det nu",
     "{title}, before {time}": "{title}, inden {time}",
-    "15 minutes left": "15 minutter tilbage",
+    "{n} minutes left": "{n} minutter tilbage",
+    "No more open chores today. {n} a day is the most": "Ikke flere ledige pligter i dag. {n} om dagen er det højeste",
+    "Finish one you already saved first. {n} at a time is the most": "Gør en af dem, du har gemt, færdig først. {n} ad gangen er det højeste",
+    "A parent has turned that off": "Det har en forælder slået fra",
+    "It's too early for that one": "Det er for tidligt til den",
     "Test from Skilling": "Test fra Skilling",
     "Notifications work": "Notifikationer virker",
 }

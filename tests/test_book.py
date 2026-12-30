@@ -293,3 +293,45 @@ def test_data_from_before_time_slots(book, clock):
         del item["time_from"], item["time_to"]
     again = Book(book.data, clock)
     assert todo(again)[0]["time_from"] == "" and again.slots("08:00") == []
+
+
+def test_late_chores_can_be_worth_less(book, clock):
+    for rule, paid in (("full", 10), ("half", 5), ("none", 0)):
+        book.set_settings(late=rule)
+        add(book, assign="person", people=[EMMA], time_to="14:00", approve=False)  # it's 15:00
+        task = todo(book)[0]
+        before = book.people[EMMA]["money"]
+        book.complete(task["id"], EMMA)
+        assert book.people[EMMA]["money"] - before == paid
+        book.undo(task["id"])
+        assert book.people[EMMA]["money"] == before and task["value"] == 10
+        book.complete(task["id"], EMMA, approved=True)  # a parent gives the full value
+        assert book.people[EMMA]["money"] - before == 10
+
+
+def test_unfinished_chores_can_go_at_midnight(book, clock):
+    book.set_settings(carry=False)
+    add(book, repeat="weekly", days=[0], assign="person", people=[EMMA])
+    add(book, title="Once", assign="person", people=[EMMA], due="2026-12-07")
+    clock.days(1)
+    book.roll()
+    assert [t["title"] for t in todo(book)] == ["Once"]
+
+
+def test_trusted_and_fixed_pocket_money(book, clock):
+    book.set_person(EMMA, trusted=True, allowance=100)
+    add(book, assign="person", people=[EMMA])
+    book.complete(todo(book)[0]["id"], EMMA)
+    assert book.people[EMMA]["money"] == 10
+    clock.days(30)
+    book.roll()
+    book.roll()
+    assert book.people[EMMA]["money"] == 110
+    assert [(s["person"], s["month"], s["money"]) for s in book.data["statements"]] == [(EMMA, "2026-12", 110)]
+
+
+def test_warning_time(book, clock):
+    add(book, assign="person", people=[EMMA], time_to="16:00")
+    for warn, found in ((60, 1), (15, 0), (0, 0)):
+        book.set_settings(warn=warn)
+        assert len(book.slots("15:00")) == found

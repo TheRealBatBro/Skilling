@@ -42,7 +42,41 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "coin_rate": 0.0,  # money per coin; 0 means coins can't be exchanged
     "approve": True,
     "reminder": "",  # "17:00", or empty for no reminder
+    "value": 10.0,  # what a new chore starts out with
+    "unit": COINS,
+    # who can see what
+    "bank_private": True,  # a bank is for its owner and the parents
+    "bank_sensors": False,  # everyone with a login can read a sensor, so this is a choice of its own
+    "family": True,  # children see how far the others are
+    # what children can do themselves
+    "looks": True,
+    "claim": True,
+    "claim_max": 0,  # 0 means as many as they like
+    "open_max": 0,
+    "undo": True,
+    "early": True,
+    "goals": True,
+    "shop": True,
+    # time
+    "late": "full",
+    "carry": True,  # an unfinished chore stays until the next one comes
+    "warn": 15,  # minutes before a time slot ends; 0 for never
+    # notifications
+    "tell_new": True,
+    "tell_start": True,
+    "tell_waiting": True,
+    "tell_answer": True,
+    "tell_bonus": True,
+    "tell_month": True,
+    # fun
+    "levels": True,
+    "streaks": True,
+    "ranking": True,
+    "cheer": True,
+    "motion": True,
 }
+LATE = {"full": 1.0, "half": 0.5, "none": 0.0}
+BANK = ("money", "coins", "goal", "allowance", "month_money", "month_coins")
 
 
 class ChoreError(Exception):
@@ -99,20 +133,23 @@ class Book:
         for item in (*self.data["chores"].values(), *self.data["tasks"].values()):
             item.setdefault("time_from", "")
             item.setdefault("time_to", "")
+        for person in self.data["people"].values():
+            person.setdefault("trusted", False)
+            person.setdefault("allowance", 0.0)
         self.now = now
         self.events: list[tuple[str, dict[str, Any]]] = []
 
     def slots(self, clock: str) -> list[tuple[str, dict[str, Any]]]:
-        """Tasks whose time slot opens now, or closes within 15 minutes."""
-        today = self.today().isoformat()
-        soon = (self.now() + timedelta(minutes=15)).strftime("%H:%M")
+        """Tasks whose time slot opens now, or closes soon."""
+        today, warn = self.today().isoformat(), int(self.settings["warn"])
+        soon = (self.now() + timedelta(minutes=warn)).strftime("%H:%M")
         found = []
         for task in self.tasks.values():
             if task["status"] != OPEN or not task["person"] or (task["due"] or today) != today:
                 continue
             if task["time_from"] == clock:
                 found.append(("starts", task))
-            elif task["time_to"] == soon and soon > clock:
+            elif warn and task["time_to"] == soon and soon > clock:
                 found.append(("ends", task))
         return found
 
@@ -129,6 +166,10 @@ class Book:
         self.data["words_rev"] += 1
 
     # ── small helpers ──────────────────────────────────────────────────
+    @property
+    def settings(self) -> dict[str, Any]:
+        return self.data["settings"]
+
     @property
     def people(self) -> dict[str, dict[str, Any]]:
         return self.data["people"]
@@ -183,6 +224,8 @@ class Book:
             "notify": "",
             "parents": [],
             "away": False,
+            "trusted": False,  # their chores count without anyone approving
+            "allowance": 0.0,  # fixed pocket money each month
             "goal": None,
             "lang": "",  # the language this person last used Home Assistant in
             "money": 0.0,
@@ -362,6 +405,28 @@ class Book:
                 self._emit("assigned", person=person, task=dict(self.tasks[task_id]))
 
     # ── finishing chores ───────────────────────────────────────────────
+    def is_late(self, task: dict[str, Any]) -> bool:
+        today = self.today().isoformat()
+        due = task["due"] or today
+        return due < today or bool(due == today and task["time_to"] and self.now().strftime("%H:%M") >= task["time_to"])
+
+    def is_early(self, task: dict[str, Any]) -> bool:
+        today = self.today().isoformat()
+        due = task["due"] or today
+        return due > today or bool(due == today and task["time_from"] and self.now().strftime("%H:%M") < task["time_from"])
+
+    def _check_limit(self, person: str) -> None:
+        """How many open chores one person can finish in a day."""
+        most, today = int(self.settings["open_max"]), self.today().isoformat()
+        if most and sum(t["open"] and t["person"] == person and (t["done_at"] or "")[:10] == today for t in self.tasks.values()) >= most:
+            raise ChoreError("No more open chores today. {n} a day is the most", n=most)
+
+    def check_claims(self, person: str) -> None:
+        """How many open chores one person can save for later."""
+        most = int(self.settings["claim_max"])
+        if most and sum(t["open"] and t["person"] == person and t["status"] == OPEN for t in self.tasks.values()) >= most:
+            raise ChoreError("Finish one you already saved first. {n} at a time is the most", n=most)
+
     def claim(self, task_id: str, person: str) -> None:
         task = self._task(task_id)
         self._person(person)
@@ -392,8 +457,14 @@ class Book:
         self._person(person)
         if task["open"]:
             self._may_take(task, person)
+        if not approved:
+            if task["open"]:
+                self._check_limit(person)
+            if self.settings["late"] != "full" and self.is_late(task):
+                task["full"] = task["value"]  # to give it back if it's undone
+                task["value"] = _round(task["value"] * LATE[self.settings["late"]])
         task.update(person=person, done_at=self.now().isoformat(), status=PENDING)
-        if approved or not task["approve"]:
+        if approved or not task["approve"] or self.people[person]["trusted"]:
             self._settle(task, None)
         else:
             self._emit("pending", person=person, task=dict(task))
@@ -422,6 +493,8 @@ class Book:
                 self._post(task["person"], -task["value"], task["unit"], "undo", task["title"], task=task["id"], icon=task["icon"])
         elif task["status"] != PENDING:
             raise ChoreError("Only a finished chore can be undone")
+        if "full" in task:
+            task["value"] = task.pop("full")
         newer = any(
             t["chore"] == task["chore"] and t["date"] > task["date"] and (t["open"] or t["person"] == task["person"] or not self._is_each(task))
             for t in self.tasks.values()
@@ -527,6 +600,10 @@ class Book:
         today = self.today()
         for chore in self.chores.values():
             self._generate(chore, today)
+        if not self.settings["carry"]:
+            for task in self.tasks.values():
+                if task["status"] == OPEN and task["due"] and task["due"] < today.isoformat() and self.chores.get(task["chore"], {}).get("repeat") != "once":
+                    task["status"] = MISSED
         month = today.strftime("%Y-%m")
         if self.data["month"] and self.data["month"] < month:
             self._close_month(self.data["month"])
@@ -536,6 +613,8 @@ class Book:
     def _close_month(self, month: str) -> None:
         made = []
         for person in self.earners():
+            if self.people[person]["allowance"]:
+                self._post(person, self.people[person]["allowance"], MONEY, "allowance", "", month=month)
             rows = [r for r in self.data["ledger"] if r["person"] == person and r["month"] == month]
             money = _round(sum(r["amount"] for r in rows if r["unit"] == MONEY and r["kind"] != "statement"))
             earned = _round(sum(r["amount"] for r in rows if r["unit"] == COINS and r["kind"] not in ("reward", "exchange")))
@@ -612,6 +691,34 @@ class Book:
             "streak": self.streak(person),
         }
 
+    def view(self, me: dict[str, Any]) -> dict[str, Any]:
+        """What this reader may see. Decided here, so a hidden bank never leaves Home Assistant."""
+        data = self.snapshot()
+        if me["manage"]:
+            return data
+        own, settings = me["person"], self.settings
+        locked = lambda p: settings["bank_private"] and p != own  # noqa: E731
+        hidden = lambda p: not settings["family"] and me["role"] != ROLE_TABLET and p not in (None, own)  # noqa: E731
+        people = {}
+        for person, value in data["people"].items():
+            value = {k: v for k, v in value.items() if k not in ("notify", "lang")}
+            if locked(person):
+                value = {**{k: v for k, v in value.items() if k not in BANK}, "locked": True}
+            if hidden(person):
+                value = {k: value[k] for k in ("role", "theme")} | {
+                    "locked": True, "hidden": True, "away": False, "trusted": False, "parents": [],
+                    "done": 0, "left": 0, "done_today": 0, "waiting": 0, "streak": 0, "month_chores": 0}
+            people[person] = value
+        # what a finished chore paid is part of the bank
+        tasks = [
+            {k: v for k, v in {**t, "value": 0}.items() if k != "full"} if t["status"] != OPEN and locked(t["person"]) else t
+            for t in data["tasks"] if not hidden(t["person"])
+        ]
+        return {
+            **data, "people": people, "tasks": tasks, "chores": [],
+            **{k: [x for x in data[k] if not locked(x["person"]) and not hidden(x["person"])] for k in ("ledger", "claims", "statements")},
+        }
+
     def snapshot(self) -> dict[str, Any]:
         """Everything the screens need."""
         recent = (self.today() - timedelta(days=45)).isoformat()
@@ -620,7 +727,7 @@ class Book:
             "settings": self.data["settings"],
             "words_rev": self.data["words_rev"],
             "languages": {lang: len(words) for lang, words in self.data["words"].items()},
-            "people": {p: {**v, **self.figures(p)} for p, v in self.people.items()},
+            "people": {p: {**v, **self.figures(p), **({} if self.settings["streaks"] else {"streak": 0})} for p, v in self.people.items()},
             "chores": [c for c in self.chores.values() if c["repeat"] != "once" or any(t["chore"] == c["id"] and t["status"] == OPEN for t in self.tasks.values())],
             "tasks": [t for t in self.tasks.values() if t["status"] in (OPEN, PENDING) or (t["status"] == DONE and t["date"] >= recent)],
             "ledger": self.data["ledger"][-400:],

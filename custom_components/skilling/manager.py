@@ -21,6 +21,9 @@ from .texts import DA, month_name, number, tr
 
 _LOGGER = logging.getLogger(__name__)
 SAVE_DELAY = 2
+# which setting turns off the notification about what
+TELL = {"pending": "tell_waiting", "redeemed": "tell_waiting", "approved": "tell_answer", "rejected": "tell_answer",
+        "assigned": "tell_new", "adjusted": "tell_bonus", "statement": "tell_month"}
 
 
 def get_manager(hass: HomeAssistant) -> Manager:
@@ -111,8 +114,10 @@ class Manager:
         for moment, task in self.book.slots(clock):
             if self.book.people.get(task["person"], {}).get("away"):
                 continue
-            title = "It's time" if moment == "starts" else "15 minutes left"
-            values = {"title": task["title"], "time": task["time_to"]}
+            if moment == "starts" and not self.book.settings["tell_start"]:
+                continue
+            title = "It's time" if moment == "starts" else "{n} minutes left"
+            values = {"n": self.book.settings["warn"], "title": task["title"], "time": task["time_to"]}
             message = "{title}, before {time}" if task["time_to"] else "{title}"
             self._send(task["person"], title, message, f"skilling-{task['id']}", values)
 
@@ -159,6 +164,8 @@ class Manager:
         return f"{number(self.language(person), amount)} {self.book.data['settings'][unit]}"
 
     def _notify(self, kind: str, data: dict[str, Any]) -> None:
+        if not self.book.settings.get(TELL.get(kind, ""), True):
+            return
         person, name = data.get("person"), self.name(data.get("person"))
         task = data.get("task") or {}
         tag = f"skilling-{task.get('id')}"

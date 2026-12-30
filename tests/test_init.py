@@ -36,6 +36,7 @@ async def do(client, action, ok=True, **data):
 async def family(hass, entry, hass_ws_client):
     parent = await hass_ws_client(hass)
     await do(parent, "setup", people=[{"person": ANNA, "role": "parent", "theme": "adult"}, {"person": EMMA, "role": "member", "theme": "kids"}])
+    await do(parent, "settings", bank_sensors=True)
     return parent
 
 
@@ -174,6 +175,7 @@ async def test_danish_names(hass, hass_admin_user):
     e.add_to_hass(hass)
     assert await async_setup_component(hass, "http", {}) and await hass.config_entries.async_setup(e.entry_id)
     e.runtime_data.book.set_person(ANNA, role="parent")
+    e.runtime_data.book.set_settings(bank_sensors=True)
     e.runtime_data.changed()
     await hass.async_block_till_done()
     assert hass.states.get("sensor.skilling_anna_money").attributes["friendly_name"] == "Anna penge"
@@ -200,3 +202,84 @@ async def test_families_can_translate(hass, family, entry, hass_ws_client, hass_
     assert tr("da", "Approve", entry.runtime_data.words) == "Ja tak"
     await do(family, "words", language="da", words={"Approve": " "})
     assert tr("da", "Approve", entry.runtime_data.words) == "Godkend" and "da" not in entry.runtime_data.words
+
+
+async def look(client):
+    """What this person's screen gets."""
+    await client.send_json_auto_id({"type": "skilling/subscribe"})
+    while (msg := await client.receive_json())["type"] != "event":
+        pass
+    return msg["event"]
+
+
+async def test_a_bank_is_private(hass, family, entry, hass_ws_client, hass_read_only_access_token):
+    book = entry.runtime_data.book
+    book.set_person("person.noah", theme="teen")
+    book.set_person(WALL, role="tablet")
+    for person, amount in (("person.noah", 77.25), (EMMA, 12.5)):
+        book.adjust(person, amount, "money", "Secret " + person)
+        book.set_goal(person, "Goal " + person, 999, "money")
+        book.save_chore({"title": "Job", "value": 33.75, "unit": "money", "assign": "person", "people": [person]})
+    for task in list(book.tasks.values()):
+        book.complete(task["id"], None, approved=True)
+    book.data["statements"].append({"id": "s", "month": "2026-11", "person": "person.noah", "money": 55.5, "coins": 0, "chores": 1, "paid": None})
+
+    parent = await look(await hass_ws_client(hass))
+    assert parent["people"]["person.noah"]["money"] == 111.0 and parent["statements"]
+    child = await look(await hass_ws_client(hass, hass_read_only_access_token))
+    assert child["people"][EMMA]["money"] == 46.25 and "money" not in child["people"]["person.noah"]
+    # nothing about the other bank is in there anywhere, however it's spelled
+    assert not [x for x in ("77.25", "33.75}", "111.0", "55.5", "Secret person.noah", "Goal person.noah") if x in str(child)]
+    assert [t["value"] for t in child["tasks"] if t["person"] == "person.noah"] == [0]
+    assert {r["person"] for r in child["ledger"]} == {EMMA}
+
+    await do(family, "settings", bank_private=False)
+    child = await look(await hass_ws_client(hass, hass_read_only_access_token))
+    assert child["people"]["person.noah"]["money"] == 111.0
+    await do(family, "settings", bank_private=True, family=False)
+    child = await look(await hass_ws_client(hass, hass_read_only_access_token))
+    assert child["people"]["person.noah"]["hidden"] and {t["person"] for t in child["tasks"]} == {EMMA}
+
+
+async def test_bank_sensors_are_a_choice(hass, family):
+    for on in (True, False, True):
+        await do(family, "settings", bank_sensors=on)
+        await hass.async_block_till_done()
+        assert (hass.states.get("sensor.skilling_emma_money") is not None) is on
+        assert hass.states.get("sensor.skilling_emma_left")
+
+
+async def test_parents_decide_what_children_can_do(hass, family, entry, hass_ws_client, hass_read_only_access_token):
+    child, book = await hass_ws_client(hass, hass_read_only_access_token), entry.runtime_data.book
+    await do(child, "settings", ok=False, bank_private=False)
+    for title in ("A", "B", "C"):
+        book.save_chore({"title": title, "value": 1, "approve": False})
+    a, b, c = book.tasks
+    await do(family, "settings", looks=False, claim_max=1, open_max=1, goals=False)
+    await do(child, "theme", ok=False, person=EMMA, theme="teen")
+    await do(child, "goal", ok=False, person=EMMA, title="Bike", amount=1, unit="money")
+    await do(child, "claim", task=a, person=EMMA)
+    await do(child, "claim", ok=False, task=b, person=EMMA)
+    await do(child, "complete", task=a)
+    await do(child, "complete", ok=False, task=b)
+    await do(family, "complete", task=b, person=EMMA)
+    await do(family, "settings", undo=False, claim=False, open_max=0)
+    await do(child, "undo", ok=False, task=a)
+    await do(child, "claim", ok=False, task=c, person=EMMA)
+    tomorrow = (book.today() + timedelta(days=1)).isoformat()
+    book.save_chore({"title": "Later", "due": tomorrow})
+    later = list(book.tasks)[-1]
+    await do(family, "settings", early=False)
+    await do(child, "complete", ok=False, task=later)
+    await do(family, "settings", early=True)
+    await do(child, "complete", task=later)
+
+
+async def test_notifications_can_be_turned_off(hass, family, entry):
+    calls = async_mock_service(hass, "notify", "mobile_app_emma")
+    await do(family, "save_person", person=EMMA, notify="mobile_app_emma")
+    for on, count in ((False, 0), (True, 1)):
+        await do(family, "settings", tell_bonus=on)
+        await do(family, "adjust", person=EMMA, amount=1, unit="money")
+        await hass.async_block_till_done()
+        assert len(calls) == count

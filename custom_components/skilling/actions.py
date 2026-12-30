@@ -7,7 +7,7 @@ import voluptuous as vol
 
 from homeassistant.helpers import config_validation as cv
 
-from .book import ASSIGN, PENDING, REPEAT, ROLE_TABLET, ROLES, THEMES, UNITS, ChoreError
+from .book import ASSIGN, LATE, PENDING, REPEAT, ROLE_TABLET, ROLES, THEMES, UNITS, ChoreError
 from .manager import Manager
 from .texts import HOLE, fits
 
@@ -40,6 +40,14 @@ CHORE = {
 PERSON = {vol.Required("person"): cv.entity_domain("person")}
 TASK = {vol.Required("task"): str}
 
+SWITCHES = (
+    "bank_private", "bank_sensors", "family", "looks", "claim", "undo", "early", "goals", "shop", "carry",
+    "tell_new", "tell_start", "tell_waiting", "tell_answer", "tell_bonus", "tell_month",
+    "levels", "streaks", "ranking", "cheer", "motion",
+)
+# what a parent can turn off for everyone else
+SWITCHED = {"theme": "looks", "claim": "claim", "undo": "undo", "goal": "goals", "redeem": "shop"}
+
 SCHEMAS: dict[str, dict] = {
     # anyone in the family, for themselves
     "complete": {**TASK, vol.Optional("person"): cv.entity_domain("person")},
@@ -69,6 +77,8 @@ SCHEMAS: dict[str, dict] = {
         vol.Optional("notify"): vol.Any("", cv.slug),
         vol.Optional("parents"): [cv.entity_domain("person")],
         vol.Optional("away"): bool,
+        vol.Optional("trusted"): bool,
+        vol.Optional("allowance"): VALUE,
     },
     "remove_person": PERSON,
     "setup": {vol.Required("people"): vol.All([{**PERSON, vol.Required("role"): vol.In(ROLES), vol.Required("theme"): vol.In(THEMES)}], vol.Length(min=1))},
@@ -79,6 +89,13 @@ SCHEMAS: dict[str, dict] = {
         vol.Optional("coin_rate"): VALUE,
         vol.Optional("approve"): bool,
         vol.Optional("reminder"): TIME,
+        vol.Optional("value"): VALUE,
+        vol.Optional("unit"): vol.In(UNITS),
+        vol.Optional("late"): vol.In(LATE),
+        vol.Optional("warn"): vol.All(vol.Coerce(int), vol.Range(min=0, max=180)),
+        vol.Optional("claim_max"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)),
+        vol.Optional("open_max"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)),
+        **{vol.Optional(name): bool for name in SWITCHES},
     },
 }
 OWN = ("complete", "claim", "release", "undo", "redeem", "exchange", "goal", "theme")
@@ -108,6 +125,10 @@ def allow(manager: Manager, me: dict[str, Any], name: str, data: dict[str, Any])
     person = data.get("person") or (task or {}).get("person")
     if name == "undo" and task and task["status"] != PENDING and task["approve"]:
         raise ChoreError("It's already approved. Ask a parent to undo it")
+    if name in SWITCHED and not manager.book.settings[SWITCHED[name]]:
+        raise ChoreError("A parent has turned that off")
+    if name == "complete" and task and not manager.book.settings["early"] and manager.book.is_early(task):
+        raise ChoreError("It's too early for that one")
     if me["role"] == ROLE_TABLET and name in TABLET:
         return
     if not me["person"] or me["role"] is None:
@@ -133,6 +154,8 @@ def run(manager: Manager, me: dict[str, Any], name: str, raw: dict[str, Any]) ->
         # a parent ticking off a chore has already seen that it's done
         result = book.complete(data["task"], person, approved=me["manage"])["id"]
     elif name == "claim":
+        if not me["manage"]:
+            book.check_claims(data["person"])
         book.claim(data["task"], data["person"])
     elif name == "release":
         book.release(data["task"])

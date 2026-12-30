@@ -37,15 +37,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: SkillingEntry, async_add
 
     @callback
     def follow() -> None:
-        """Sensors come and go with the people in the book."""
-        now = set(manager.book.earners())
-        if new := now - known:
-            async_add_entities(PersonBankSensor(manager, person, d) for person in sorted(new) for d in PERSON_SENSORS)
+        """Sensors come and go with the people in the book, and with the choice to show their banks."""
+        banks = manager.book.settings["bank_sensors"]
+        now = {f"{person}_{d.key}": (person, d) for person in sorted(manager.book.earners()) for d in PERSON_SENSORS if banks or not d.unit}
         registry = er.async_get(hass)
-        for person in known - now:
-            for description in PERSON_SENSORS:
-                if entity_id := registry.async_get_entity_id("sensor", DOMAIN, f"{person}_{description.key}"):
-                    registry.async_remove(entity_id)
+        for old in er.async_entries_for_config_entry(registry, entry.entry_id):
+            if old.unique_id.startswith("person.") and old.unique_id not in now:
+                registry.async_remove(old.entity_id)
+        async_add_entities(PersonBankSensor(manager, *now[key]) for key in now if key not in known)
         known.clear()
         known.update(now)
 
@@ -96,10 +95,12 @@ class PersonBankSensor(SkillingSensor):
         figures = book.figures(self.person)
         if key == "left":
             today = book.today().isoformat()
-            return {
+            attributes = {
                 "person": self.person, "streak": figures["streak"], "done_today": figures["done_today"], "waiting": figures["waiting"],
-                "chores": [t["title"] for t in book.tasks.values() if t["person"] == self.person and t["status"] == "open" and (t["due"] or today) <= today],
             }
+            if book.settings["family"]:  # otherwise the list is between them and the parents
+                attributes["chores"] = [t["title"] for t in book.tasks.values() if t["person"] == self.person and t["status"] == "open" and (t["due"] or today) <= today]
+            return attributes
         return {"person": self.person, "this_month": figures[f"month_{key}"]}
 
 

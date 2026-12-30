@@ -25,7 +25,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
 @websocket_api.websocket_command({vol.Required("type"): "skilling/subscribe", vol.Optional("language", default=""): str})
 @callback
 def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Send the whole book now and again whenever it changes."""
+    """Send what this person may see now and again whenever it changes."""
     try:
         manager = get_manager(hass)
     except HomeAssistantError as err:
@@ -37,7 +37,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     @callback
     def send() -> None:
         me = role_of(manager, connection.user)
-        data = {**manager.book.snapshot(), "me": me}
+        data = {**manager.book.view(me), "me": me}
         if me["manage"]:
             data["notify"] = sorted(s for s in hass.services.async_services().get("notify", {}) if s.startswith("mobile_app_"))
         connection.send_message(websocket_api.event_message(msg["id"], data))

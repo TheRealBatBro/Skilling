@@ -1,47 +1,114 @@
-# Skilling
+<p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/hero.webp" alt="Skilling: chores, rewards and pocket money for the whole family, in Home Assistant"></p>
 
-Chores, rewards and pocket money for the whole family, as its own page in Home Assistant.
+<p align="center">
+<a href="https://github.com/TheRealBatBro/Skilling/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FTheRealBatBro%2FSkilling%2Fmain%2Fcustom_components%2Fskilling%2Fmanifest.json&query=%24.version&style=for-the-badge&label=version&color=0B7C86&labelColor=0C2A44" alt="Version"></a>
+<img src="https://img.shields.io/badge/Home%20Assistant-2026.10+-3AA3EE?style=for-the-badge&labelColor=0C2A44" alt="Home Assistant 2026.10 or newer">
+<img src="https://img.shields.io/badge/languages-English%20%7C%20Dansk-F59A0B?style=for-the-badge&labelColor=0C2A44" alt="English and Danish">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F2605A?style=for-the-badge&labelColor=0C2A44" alt="MIT license"></a>
+</p>
 
-- **Chores** once, every day, on certain days, monthly or every few days
-- **Time slots**: morning, afternoon, evening or your own times, with the time left, and a reminder when it starts and 15 minutes before it ends
-- **Open or assigned**: up for grabs, one person, taking turns, or everyone their own
-- **Worth something**: money in your own currency, or HA Coins (call them what you like)
-- **A bank for each person**, drawn as a jar that fills with a coin for every chore
-- **Month end**: the month is added up and shown to the parents, who pay with one tap
-- **Five looks**: small kids, bigger kids, teen, adult and clean, each in light and dark
-- **English and Danish**, following each person's Home Assistant language, and you can add your own
-- Approval by a parent, undo, streaks, levels, savings goals, a reward shop, notifications and a daily reminder
+<table><tr>
+<td width="300"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/demo.webp" width="280" alt="A chore is ticked off and a coin drops into the jar"></td>
+<td>
 
-![Small kids, bigger kids, teen and parents](https://raw.githubusercontent.com/TheRealBatBro/HA-Skilling/main/docs/looks.png)
+### Tick it off, and a coin drops in the jar
 
-![Dashboard cards](https://raw.githubusercontent.com/TheRealBatBro/HA-Skilling/main/docs/cards.png)
+Skilling gives your family its own page in Home Assistant. Every finished chore is worth something, and it lands in a jar that fills up through the month.
 
-![A shared screen for the whole family](https://raw.githubusercontent.com/TheRealBatBro/HA-Skilling/main/docs/wall.png)
+1. **Add a chore** and say what it's worth
+2. **Someone finishes it.** If it was up for grabs, it's theirs, and so is the money
+3. **A parent approves**, on the page or straight from the notification
+4. **On the 1st** the parents see what everyone earned, and mark it as paid
+
+**[Install it](#install)** in a few minutes. Everything stays in your own Home Assistant.
+
+</td></tr></table>
+
+## What it does
+
+<table>
+<tr><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/repeat.png" width="48" alt=""><br><b>Any kind of chore</b><br><sub>Once, daily, on certain days, monthly or every few days. For one person, in turns, one each, or up for grabs</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/clock-outline.png" width="48" alt=""><br><b>Time slots</b><br><sub>Morning, afternoon, evening or your own times, with the time left and a reminder before it ends</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/hand-coin.png" width="48" alt=""><br><b>Money or coins</b><br><sub>Your own currency, or HA Coins to spend in a reward shop you fill yourself</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/piggy-bank.png" width="48" alt=""><br><b>A private bank each</b><br><sub>A jar that gets a coin for every chore. Only its owner and the parents can see it</sub></td></tr>
+<tr><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/shield-check.png" width="48" alt=""><br><b>Parents decide</b><br><sub>Approve chores from the phone, and choose what children can see and do</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/bell-ring.png" width="48" alt=""><br><b>Month end</b><br><sub>The month is added up and sent to the parents, who pay with one tap</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/fire.png" width="48" alt=""><br><b>Worth coming back to</b><br><sub>Levels, days in a row, savings goals and a little party when the list is empty</sub></td><td width="25%" align="center" valign="top"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/icons/translate.png" width="48" alt=""><br><b>Your language</b><br><sub>English and Danish, following each person's profile. Add your own from the page</sub></td></tr>
+</table>
+
+## Five looks, from preschool to parents
+
+Everyone picks their own, in light and dark. Small kids get big pictures and big buttons; adults get a list.
+
+<p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/looks.webp" alt="The five looks: small kids, bigger kids, teen, adult and clean"></p>
+
+## On the kitchen wall
+
+Give a tablet the role *Shared screen* and open `/skilling/today/all`. Tap a chore, tap who did it. It can't approve, spend, or see anyone's private bank.
+
+<p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/wall.webp" alt="Everyone's chores on a shared tablet"></p>
+
+## On your dashboards
+
+Five cards, ready in the card picker. No resources to add.
+
+<p align="center"><img src="https://raw.githubusercontent.com/TheRealBatBro/Skilling/main/docs/cards.webp" alt="Skilling cards on a dashboard"></p>
+
+| Card | Shows |
+|---|---|
+| **My list** `custom:skilling-today-card` | One person's chores for today. Options `person`, `look`, `show_open` |
+| **Savings jar** `custom:skilling-bank-card` | The jar, the bank and the goal. Options `person`, `look` |
+| **Up for grabs** `custom:skilling-open-card` | Chores anyone can take. Option `look` |
+| **The family** `custom:skilling-family-card` | How far everyone is today. Option `look` |
+| **To approve** `custom:skilling-approve-card` | What a parent needs to approve or pay. Hidden for everyone else |
+
+Without `person`, a card shows whoever is looking. `look` is `tots`, `kids`, `teen`, `adult` or `clean`.
 
 ## Install
 
-1. In the Home Assistant Marketplace (or HACS), choose to add a custom repository, enter `https://github.com/TheRealBatBro/HA-Skilling` with type *Integration*, and download it.
+[![Open Skilling in your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TheRealBatBro&repository=Skilling&category=integration)
 
-   [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TheRealBatBro&repository=HA-Skilling&category=integration)
-
-   Or copy `custom_components/skilling` to your `config/custom_components`.
+1. Press the button, or add `https://github.com/TheRealBatBro/Skilling` as a custom repository of type *Integration* in the Marketplace (or HACS). Then download it.
 2. Restart Home Assistant.
-3. **Settings → Devices & services → Add integration → Skilling**.
+3. Go to **Settings → Devices & services → Add integration → Skilling**.
 4. Open **Skilling** in the sidebar and choose who's in the family.
 
-People come from Home Assistant (**Settings → People**). A person needs a Home Assistant user to have their own view.
+People come from **Settings → People** in Home Assistant. A person needs a Home Assistant user to have their own view.
 
-## Who can do what
+> [!NOTE]
+> Until Skilling is in the Marketplace's own list, Home Assistant can't show its icon before you've downloaded it. It appears after the restart.
+
+To install by hand, copy `custom_components/skilling` to `config/custom_components` and continue from step 2.
+
+## Make it yours
+
+Everything is under **Manage → Settings**, and only parents can open it.
+
+| | You choose |
+|---|---|
+| **Money and coins** | Currency, the name of the coins, what a coin is worth in money, what a new chore starts at, and whether it needs approval |
+| **Who can see what** | Private banks (on from the start), whether children see how the others are doing, and sensors of the balances (off from the start) |
+| **What children can do** | Choose a look, undo, finish early, save for a goal, buy rewards, save an open chore for later, and how many open chores they can take |
+| **Time and late chores** | Late chores pay everything, half or nothing; what happens to chores that weren't done; reminders |
+| **Notifications** | Each kind on or off |
+| **Fun and motion** | Levels, days in a row, ranking, celebrations and moving backgrounds |
+
+Each person also has a role, a look, a phone for notifications, fixed monthly pocket money, and can be trusted to skip approval.
 
 | Role | Can |
 |---|---|
-| Parent | Everything: add and approve chores, give bonuses, pay out, change settings. A chore a parent ticks off is approved at once |
-| Child | Finish their own and open chores, undo until it's approved, save for a goal, buy rewards, change their look |
-| Shared screen | A tablet on the wall: tick off chores for anyone (it asks who did it). It can't approve or spend |
+| **Parent** | Everything. A chore a parent ticks off is approved at once |
+| **Child** | Finish their own and open chores, and what you've allowed above |
+| **Shared screen** | Tick off chores for anyone |
 
-These rules are checked by Home Assistant itself, not only hidden on the page. Balances are also sensors, so everyone with a Home Assistant login can see them.
+Home Assistant itself checks these rules. When banks are private, other people's balances and history are never sent to a child's screen.
 
-## Links
+<details>
+<summary><b>How the month end works</b></summary>
+<br>
+
+Just after midnight on the 1st, each person's month is added up: money earned and fixed pocket money, minus what was already paid out or taken back. The parents get a notification and see the amounts under **Family**. **Mark as paid** takes the money out of the bank. Coins stay until they're spent in the reward shop, or exchanged for money if you've set what a coin is worth.
+
+</details>
+
+<details>
+<summary><b>Links to each page</b></summary>
+<br>
 
 | Link | Opens |
 |---|---|
@@ -52,35 +119,16 @@ These rules are checked by Home Assistant itself, not only hidden on the page. B
 | `/skilling/family` | Approvals, payments and this month |
 | `/skilling/manage` | Chores, people, rewards and settings |
 
-## Cards
+</details>
 
-Add them from the card picker; no resource needs to be added.
+<details>
+<summary><b>Sensors, actions and automations</b></summary>
+<br>
 
-| Card | Shows |
-|---|---|
-| `custom:skilling-today-card` | One person's list, with a tick for each. Options `person`, `look`, `show_open` |
-| `custom:skilling-bank-card` | The jar, the bank and the savings goal. Options `person`, `look` |
-| `custom:skilling-open-card` | Chores up for grabs. Option `look` |
-| `custom:skilling-family-card` | How far everyone is today. Option `look` |
-| `custom:skilling-approve-card` | What a parent needs to approve or pay. Hidden for everyone else |
-
-Without `person`, a card shows whoever is looking. `look` is `tots`, `kids`, `teen`, `adult` or `clean`.
-
-## Languages
-
-Each person sees Skilling in the language of their own Home Assistant profile, and gets notifications in it too. English and Danish are included.
-
-To add a language, or change a text: **Manage → Languages**. Pick a language and fill in what you like; it's saved as you go, and the rest stays in English. **Share with others** copies the translation and opens an issue here, so it can be included for everyone. Contributors can also add a file directly, see below.
-
-## Month end
-
-Just after midnight on the 1st, each person's month is added up: money earned, minus what was already paid out or taken back. The parents get a notification (choose where under Manage → People) and see the amounts under Family. **Mark as paid** takes the money out of the bank. Coins stay until they're spent in the reward shop, or exchanged for money if you've set what a coin is worth.
-
-## For automations
-
-- Sensors: `sensor.skilling_<person>_money`, `_coins` and `_left` (with streak and the list as attributes), `sensor.skilling_open`, `sensor.skilling_waiting`
-- Actions: `skilling.add_chore`, `complete_chore`, `approve_chore`, `give_bonus`
-- Event `skilling_event` with `type`: `assigned`, `pending`, `completed`, `approved`, `rejected`, `adjusted`, `redeemed`, `paid`, `statement`
+- `sensor.skilling_<person>_left`, with days in a row and the list as attributes, `sensor.skilling_open` and `sensor.skilling_waiting`
+- `sensor.skilling_<person>_money` and `_coins`, when you turn on sensors of the balances. Everyone who can sign in to Home Assistant can read them
+- Actions `skilling.add_chore`, `complete_chore`, `approve_chore` and `give_bonus`
+- Event `skilling_event` with `type`: `assigned`, `pending`, `completed`, `approved`, `rejected`, `adjusted`, `redeemed`, `paid` or `statement`
 
 ```yaml
 # The washing machine is done: put a chore on the list
@@ -93,12 +141,30 @@ actions:
     data: {title: Hang up the laundry, icon: mdi:washing-machine, value: 5, unit: money}
 ```
 
-## Contributing a translation
+</details>
+
+## Translate it
+
+Open **Manage → Languages**, pick a language and start writing. It's saved as you go, and everyone who uses Home Assistant in that language sees it at once. **Share with others** copies the translation and opens an issue here, so it can be included for everyone.
+
+<details>
+<summary><b>Contribute a translation as a file</b></summary>
+<br>
 
 Copy `custom_components/skilling/frontend/da.json` to your language code, translate the right-hand side, keep the words in `{braces}`, and add the code to `LANGS` in `skilling.js`. Home Assistant's own texts are in `translations/`, and notifications in `texts.py`. Or just use **Share with others** and paste.
 
-## Development
+</details>
 
-`docker build` an image with `requirements_test.txt` plus the matching `home-assistant-frontend`, then `pytest -q`. `book.py` holds every rule and has no Home Assistant imports. `frontend/skilling.js` is plain JavaScript without a build step.
+## Good to know
 
-Fonts: Fredoka and Google Sans Flex, SIL Open Font License 1.1 (`frontend/FONTS-LICENSE.txt`).
+Found a bug or have an idea? [Open an issue](https://github.com/TheRealBatBro/Skilling/issues).
+
+<details>
+<summary><b>For developers</b></summary>
+<br>
+
+`custom_components/skilling/book.py` holds every rule and has no Home Assistant imports. `frontend/skilling.js` is plain JavaScript without a build step. Install `requirements_test.txt` and the matching `home-assistant-frontend`, then run `pytest -q`.
+
+</details>
+
+<sub>Fonts: Fredoka and Google Sans Flex, SIL Open Font License 1.1. Icons: Material Design Icons, Apache License 2.0.</sub>

@@ -100,6 +100,8 @@ const wave = (part) => {
 // change the page in place, so things can move instead of blink
 function morph(from, to) {
   const keyed = new Map([...from.children].filter((n) => n.dataset?.key).map((n) => [n.dataset.key, n]));
+  const stay = new Set([...to.children].map((n) => n.dataset?.key));
+  keyed.forEach((n, k) => { if (!stay.has(k)) { n.remove(); keyed.delete(k); } });
   let at = from.firstChild;
   [...to.childNodes].forEach((n) => {
     let o = n.dataset?.key ? keyed.get(n.dataset.key) : at;
@@ -447,6 +449,12 @@ class Base extends HTMLElement {
   }
   slotText(from, to) { return from && to ? t('{from} to {to}', { from, to }) : from ? t('from {from}', { from }) : t('before {to}', { to }); }
   can(p) { return this.me.manage || p === this.me.person; }
+  // a parent can always do it; the others when a parent has left it on
+  may(what) { return this.me.manage || this.d.settings[what]; }
+  locked(p) { return !!this.person(p)?.locked; }
+  lock(p) { return `<div class="empty">${icon('mdi:lock-outline')}<span>${h('Only {name} and the parents can see this bank', { name: this.first(p) })}</span></div>`; }
+  // what a chore pays right now
+  value(x) { const late = !this.me.manage && x.status === 'open' && this.phase(x) === 'late'; return late ? x.value * ({ half: 0.5, none: 0 }[this.d.settings.late] ?? 1) : x.value; }
 
   av(p, size = 44, ring) {
     const pic = this._hass.states[p]?.attributes.entity_picture;
@@ -489,15 +497,15 @@ class Base extends HTMLElement {
     const mine = this.me.manage || this.me.role === 'tablet' || !x.person || x.person === this.me.person, title = x.title;
     let end = '';
     if (opt.approve) end = `<button class="ib" data-do="reject" data-id="${x.id}" aria-label="${h('Send {title} back', { title })}">${icon('mdi:undo-variant')}</button><button class="ib on" data-do="approve" data-id="${x.id}" aria-label="${h('Approve {title}', { title })}">${icon('mdi:check-bold')}</button>`;
-    else if (!todo) end = mine && (x.status === 'pending' || this.me.manage || !x.approve) ? `<button class="ib" data-do="undo" data-id="${x.id}" aria-label="${h('Undo {title}', { title })}">${icon('mdi:undo-variant')}</button>` : '';
-    else if (mine) end = `<button class="tick" data-do="tick" data-id="${x.id}" aria-label="${h('Done: {title}', { title })}">${COOKIE}${icon('mdi:check-bold')}</button>`;
+    else if (!todo) end = mine && this.may('undo') && (x.status === 'pending' || this.me.manage || !x.approve) ? `<button class="ib" data-do="undo" data-id="${x.id}" aria-label="${h('Undo {title}', { title })}">${icon('mdi:undo-variant')}</button>` : '';
+    else if (mine && (this.may('early') || !['soon', 'ahead'].includes(ph))) end = `<button class="tick" data-do="tick" data-id="${x.id}" aria-label="${h('Done: {title}', { title })}">${COOKIE}${icon('mdi:check-bold')}</button>`;
     return `<article class="task${x.status === 'done' ? ' was' : ''}${ph === 'due' ? ' due' : ph === 'soon' ? ' soon' : ''}" data-key="${x.id}" style="--n:${n % 5}"><div class="pic">${COOKIE}${icon(x.icon)}</div>
       <div class="grow"><div class="t">${esc(title)}</div>${x.note && todo ? `<div class="mute small">${esc(x.note)}</div>` : ''}<div class="m">${who}${day}${slot}${opt.claim ? this.claimer(x) : ''}${opt.claim === undefined ? this.taken(x) : ''}</div></div>
-      ${x.value ? `<span class="price">${this.amt(x.value, x.unit)}</span>` : ''}${end}${part === null ? '' : `<span class="left${part < 0.2 ? ' hurry' : ''}"><i style="width:${(part * 100).toFixed(1)}%"></i></span>`}</article>`;
+      ${this.value(x) ? `<span class="price">${this.amt(this.value(x), x.unit)}</span>` : ''}${end}${part === null ? '' : `<span class="left${part < 0.2 ? ' hurry' : ''}"><i style="width:${(part * 100).toFixed(1)}%"></i></span>`}</article>`;
   }
   claimer(t) {
     const p = this.focus;
-    if (t.open && !t.person && p && (this.me.manage || this.me.role === 'tablet' || p === this.me.person)) return `<button class="btn bare small" style="min-height:32px;margin-left:-12px" data-do="claim" data-id="${t.id}">${p === this.me.person ? h('Save it for me') : h('Save it for {name}', { name: this.first(p) })}</button>`;
+    if (t.open && !t.person && p && this.may('claim') && (this.me.manage || this.me.role === 'tablet' || p === this.me.person)) return `<button class="btn bare small" style="min-height:32px;margin-left:-12px" data-do="claim" data-id="${t.id}">${p === this.me.person ? h('Save it for me') : h('Save it for {name}', { name: this.first(p) })}</button>`;
     return '';
   }
   taken(x) { return x.open && x.person && x.status === 'open' && this.can(x.person) ? `<button class="btn bare small" style="min-height:32px;margin-left:-12px" data-do="release" data-id="${x.id}">${h('Let someone else')}</button>` : ''; }
@@ -563,9 +571,9 @@ class Base extends HTMLElement {
     window.dispatchEvent(new CustomEvent('haptic', { detail: 'success' }));
     if (!calm()) await new Promise((r) => setTimeout(r, 260));
     card?.classList.add('gone');
-    const direct = !y.approve || this.me.manage, value = this.say(y.value, y.unit);
-    const said = !y.value ? t('Done!') : !direct ? t('Done! {value} after a parent’s OK', { value }) : p === this.me.person ? t('{value} in your bank', { value }) : t('{value} in {whose} bank', { value, whose: of(this.first(p)) });
-    const ok = await this.run('complete', { task: y.id, person: p }, said, y.id);
+    const worth = this.value(y), direct = !y.approve || this.me.manage || this.person(p).trusted, value = this.say(worth, y.unit);
+    const said = !worth ? t('Done!') : !direct ? t('Done! {value} after a parent’s OK', { value }) : p === this.me.person ? t('{value} in your bank', { value }) : t('{value} in {whose} bank', { value, whose: of(this.first(p)) });
+    const ok = await this.run('complete', { task: y.id, person: p }, said, this.may('undo') ? y.id : undefined);
     this._busy = null;
     if (!ok) { b?.classList.remove('done'); card?.classList.remove('gone'); return; }
     if (from) this.fly(from, y.unit);
@@ -582,7 +590,7 @@ class Base extends HTMLElement {
   }
   // the day's list is empty: one burst, from where the last chore was
   party(from) {
-    if (calm() || !from) return;
+    if (calm() || !from || !this.d.settings.cheer) return;
     const x0 = from.left + from.width / 2, y0 = from.top;
     for (let i = 0; i < 22; i++) {
       const s = this.coinSvg(i % 3 ? 'money' : 'coins'), a = -Math.PI / 2 + (i / 21 - 0.5) * 2.4, v = 150 + (i * 53) % 130, x = Math.cos(a) * v, y = Math.sin(a) * v;
@@ -591,7 +599,7 @@ class Base extends HTMLElement {
   }
 
   cheer(text, inner) {
-    if (calm() || this._layer.querySelector('.cheer')) return;
+    if (calm() || !this.d.settings.cheer || this._layer.querySelector('.cheer')) return;
     this._layer.insertAdjacentHTML('beforeend', `<div class="cheer" role="status"><div class="medal">${COOKIE}${inner}</div><h1>${esc(text)}</h1></div>`);
     const el = this._layer.querySelector('.cheer');
     this._cheerEnd = () => { el.classList.add('bye'); setTimeout(() => el.remove(), 350); this._cheerEnd = null; };
@@ -602,7 +610,7 @@ class Base extends HTMLElement {
   milestones(theme) {
     const p = this.focus, x = p && this.person(p);
     if (!x || !['tots', 'kids', 'teen'].includes(theme)) return;
-    const now = { level: levelOf(x.done), goal: !!x.goal && x[x.goal.unit] >= x.goal.amount, name: x.goal?.title }, was = (this._mile ||= {})[p];
+    const now = { level: this.d.settings.levels ? levelOf(x.done) : 1, goal: !!x.goal && x[x.goal.unit] >= x.goal.amount, name: x.goal?.title }, was = (this._mile ||= {})[p];
     this._mile[p] = now;
     if (!was) return;
     if (now.level > was.level) this.cheer(t('Level {n}!', { n: now.level }), `<b>${now.level}</b>`);
@@ -625,6 +633,7 @@ class Base extends HTMLElement {
     });
   }
   sky(theme) {
+    if (!this.d.settings.motion) return '';
     const hour = +this.clock().slice(0, 2), i = (n, f) => Array.from({ length: n }, (_, k) => f(k)).join('');
     if (theme === 'tots') { const sun = this._hass.states['sun.sun']?.state, night = this._hass.themes?.darkMode || (sun ? sun === 'below_horizon' : hour < 6 || hour >= 20); return `<div class="sky${night ? ' night' : ''}" aria-hidden="true"><i class="cloud" style="top:120px"></i><i class="cloud" style="top:260px"></i><i class="cloud" style="top:460px"></i><i class="sun"></i>${this._hass.themes?.darkMode ? i(14, (k) => `<i class="star" style="left:${(k * 37 + 9) % 97}%;top:${(k * 53) % 420 + 20}px;animation-delay:-${(k * 7) % 30 / 10}s"></i>`) : ''}</div>`; }
     if (theme === 'kids') return `<div class="sky" aria-hidden="true">${i(9, (k) => `<i class="bubble" style="left:${(k * 41 + 6) % 94}%;width:${18 + (k * 17) % 46}px;height:${18 + (k * 17) % 46}px;animation-duration:${17 + (k * 5) % 14}s;animation-delay:-${(k * 7) % 27}s"></i>`)}</div>`;
@@ -729,6 +738,7 @@ nav em{position:absolute;right:8px;top:-3px;min-width:20px;height:20px;padding:0
 .minus{color:var(--mute)}
 .words .task.f{display:grid;gap:8px;padding:14px 16px}.words .in{min-height:48px;background:var(--surf2);field-sizing:content}.words span{overflow-wrap:anywhere;font-weight:400}
 .words .late{color:var(--bad)}
+.sheet .two{align-items:start}.sheet h3{font-size:16px;font-weight:600;margin-top:4px}
 .pay{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}.pay .grow{min-width:140px}
 @container (min-width:760px){
 .vault{grid-template-columns:minmax(200px,300px) minmax(0,1fr);gap:48px}
@@ -765,7 +775,12 @@ nav .n{flex:none}
   set narrow(n) { if (n !== this._narrow) { this._narrow = n; this.draw(); } }
   set panel(p) { this._panel = p; }
   get parts() { return (this._path || location.pathname.replace(/^\/skilling/, '')).split('/').filter(Boolean); }
-  get view() { const v = this.parts[0]; if (v === 'translate' && this.me.manage) return v; return VIEWS[v] && (v !== 'manage' || this.me.manage) ? v : 'today'; }
+  get view() { const v = this.parts[0]; if (v === 'translate' && this.me.manage) return v; return VIEWS[v] && this.shows(v) ? v : 'today'; }
+  shows(v) {
+    if (this.me.manage) return true;
+    if (v === 'bank') return this.me.role !== 'tablet' || !this.d.settings.bank_private;
+    return v === 'family' ? this.d.settings.family || this.me.role === 'tablet' : v !== 'manage';
+  }
   get free() { return this.me.manage || this.me.role === 'tablet'; }
   get focus() {
     const seg = this.parts[1], p = 'person.' + seg;
@@ -783,7 +798,7 @@ nav .n{flex:none}
     const v = this.view, wait = this.me.manage ? this.waiting().length + this.d.claims.filter((c) => !c.given).length : 0;
     const seg = this.parts[1] && this.free ? '/' + this.parts[1] : '';
     return `<main><div class="wrap">${this[v](theme)}</div></main>
-      <nav aria-label="Skilling">${Object.entries(VIEWS).filter(([k]) => k !== 'manage' || this.me.manage).map(([k, [n, i]]) => `<button class="n" data-do="go" data-path="/skilling/${k}${k === 'today' || k === 'bank' ? seg : ''}"${k === v || (v === 'translate' && k === 'manage') ? ' aria-current="page"' : ''}><span>${icon(i)}</span>${h(n)}${k === 'family' && wait ? `<em>${wait}</em>` : ''}</button>`).join('')}
+      <nav aria-label="Skilling">${Object.entries(VIEWS).filter(([k]) => this.shows(k)).map(([k, [n, i]]) => `<button class="n" data-do="go" data-path="/skilling/${k}${k === 'today' || k === 'bank' ? seg : ''}"${k === v || (v === 'translate' && k === 'manage') ? ' aria-current="page"' : ''}><span>${icon(i)}</span>${h(n)}${k === 'family' && wait ? `<em>${wait}</em>` : ''}</button>`).join('')}
       ${this.me.manage && (v === 'today' || v === 'manage') ? `<button class="fab clip" data-do="newChore" aria-label="${h('Add a chore')}">${icon('mdi:plus')}</button>` : ''}</nav>`;
   }
   menu() { return this._narrow || this._hass.dockedSidebar === 'always_hidden' ? `<button class="ib" data-do="menu" aria-label="${h('Open the Home Assistant menu')}">${icon('mdi:menu')}</button>` : ''; }
@@ -791,11 +806,11 @@ nav .n{flex:none}
   top(view, all, title) {
     const people = this.free && view ? `<div class="who">${all ? `<button data-do="go" data-path="${this.to(view, null)}" aria-pressed="${!this.focus}"><span class="ib">${icon('mdi:home-heart')}</span>${h('Everyone')}</button>` : ''}${this.earners.map((p) => `<button data-do="go" data-path="${this.to(view, p)}" aria-pressed="${p === this.focus}">${this.av(p, 44)}${esc(this.first(p))}</button>`).join('')}</div>` : title ? `<h1 class="grow">${title}</h1>` : '<span class="grow"></span>';
     const p = this.focus || this.me.person;
-    return `<div class="top">${this.menu()}${people}${this.person(p) && this.can(p) ? `<button class="ib" data-do="looks" data-p="${p}" aria-label="${h('Change the look')}">${icon('mdi:palette-outline')}</button>` : ''}</div>`;
+    return `<div class="top">${this.menu()}${people}${this.person(p) && this.can(p) && this.may('looks') ? `<button class="ib" data-do="looks" data-p="${p}" aria-label="${h('Change the look')}">${icon('mdi:palette-outline')}</button>` : ''}</div>`;
   }
   none(i, text) { return `<div class="empty">${icon(i)}<span>${text}</span></div>`; }
   sec(title, body, more = '', cls = '') { return `<section class="sec ${cls}" data-key="s-${esc(title)}"><header><h2>${title}</h2>${more}</header>${body}</section>`; }
-  jarFor(p, theme) { return theme === 'clean' ? '' : `<button class="jarbtn" data-do="go" data-path="${this.to('bank', this.free ? p : undefined)}" aria-label="${h('Open the bank')}">${this.jar(p, theme)}</button>`; }
+  jarFor(p, theme) { return theme === 'clean' || this.locked(p) ? '' : `<button class="jarbtn" data-do="go" data-path="${this.to('bank', this.free ? p : undefined)}" aria-label="${h('Open the bank')}">${this.jar(p, theme)}</button>`; }
 
   // ── today ──────────────────────────────────────────────────────────────
   today(theme) {
@@ -806,10 +821,10 @@ nav .n{flex:none}
     const head = theme === 'tots' ? (n || !did ? h('Hi {name}!', { name }) : h('You did it!')) : n ? (theme === 'kids' ? h('{name}, {n} to go', { name, n }) : esc(tn(n, '{n} chore left today', '{n} chores left today'))) : did ? h('All done for today') : h('Nothing to do today');
     const level = levelOf(me.done), from = 5 * (level - 1) ** 2, next = 5 * level ** 2, stats = [];
     if (me.streak > 1) stats.push(`<span class="stat">${icon('mdi:fire', 'flame')}${h('{n} days in a row', { n: me.streak })}</span>`);
-    if (theme !== 'tots') ['money', 'coins'].forEach((u) => { if (me['month_' + u] || (u === 'money' && !me.month_coins)) stats.push(`<span class="stat">${this.amt(me['month_' + u], u, 'm' + u + p)} ${h('this month')}</span>`); });
+    if (theme !== 'tots' && !me.locked) ['money', 'coins'].forEach((u) => { if (me['month_' + u] || (u === 'money' && !me.month_coins)) stats.push(`<span class="stat">${this.amt(me['month_' + u], u, 'm' + u + p)} ${h('this month')}</span>`); });
     const own = p === this.me.person ? h('Your chores') : h('{whose} chores', { whose: of(name) });
     return `${this.top('today', true)}
-      <section class="hero"><div><h1>${head}</h1>${theme === 'kids' ? `<div class="level"><p><span>${h('Level {n}', { n: level })}</span><span class="mute">${h('{n} more to level {next}', { n: next - me.done, next: level + 1 })}</span></p>${wave((me.done - from) / (next - from))}</div>` : ''}${stats.length ? `<div class="stats">${stats.join('')}</div>` : ''}</div>${this.jarFor(p, theme)}</section>
+      <section class="hero"><div><h1>${head}</h1>${theme === 'kids' && this.d.settings.levels ? `<div class="level"><p><span>${h('Level {n}', { n: level })}</span><span class="mute">${h('{n} more to level {next}', { n: next - me.done, next: level + 1 })}</span></p>${wave((me.done - from) / (next - from))}</div>` : ''}${stats.length ? `<div class="stats">${stats.join('')}</div>` : ''}</div>${this.jarFor(p, theme)}</section>
       ${me.away ? this.none('mdi:beach', h('{name} is away, so no new chores are added', { name })) : ''}
       <div class="cols${all.length && grabs.length && theme !== 'tots' ? ' split' : ''}">
         ${all.length || !grabs.length ? `<div class="cols">${now.length || !soon.length ? this.sec(own, now.length ? this.list(now) : this.none('mdi:party-popper', did ? h('The list is empty. Enjoy the rest of your day') : h('No chores right now'))) : ''}${soon.length ? this.sec(h('Later today'), this.list(soon)) : ''}</div>` : ''}
@@ -828,7 +843,7 @@ nav .n{flex:none}
 
   // ── bank ───────────────────────────────────────────────────────────────
   entry(r) {
-    const text = { payout: t('Paid out'), exchange: t('{coins} exchanged', { coins: this.d.settings.coins }), statement: t('{month} paid', { month: r.kind === 'statement' ? this.Month(r.text) : '' }), undo: t('{title} undone', { title: r.text }) }[r.kind];
+    const text = { allowance: t('Fixed pocket money'), payout: t('Paid out'), exchange: t('{coins} exchanged', { coins: this.d.settings.coins }), statement: t('{month} paid', { month: r.kind === 'statement' ? this.Month(r.text) : '' }), undo: t('{title} undone', { title: r.text }) }[r.kind];
     return text || r.text || (r.amount > 0 ? t('Bonus') : t('Deduction'));
   }
   bank(theme) {
@@ -837,7 +852,7 @@ nav .n{flex:none}
     const due = this.d.statements.filter((x) => x.person === p && !x.paid && x.money > 0), goal = me.goal, have = goal && me[goal.unit];
     const rows = this.d.ledger.filter((r) => r.person === p).slice(-60).reverse(), groups = [];
     rows.forEach((r) => { const d = r.at.slice(0, 10); if (groups.at(-1)?.[0] !== d) groups.push([d, []]); groups.at(-1)[1].push(r); });
-    const KIND = { bonus: 'mdi:gift', deduct: 'mdi:minus-circle', payout: 'mdi:cash-fast', statement: 'mdi:cash-check', exchange: 'mdi:swap-horizontal', undo: 'mdi:undo-variant' };
+    const KIND = { allowance: 'mdi:calendar-star', bonus: 'mdi:gift', deduct: 'mdi:minus-circle', payout: 'mdi:cash-fast', statement: 'mdi:cash-check', exchange: 'mdi:swap-horizontal', undo: 'mdi:undo-variant' };
     const gifts = this.d.claims.filter((c) => c.person === p && !c.given);
     return `${this.top('bank')}
       <section class="vault">${this.jarFor(p, theme)}<div style="display:grid;gap:24px">
@@ -848,9 +863,9 @@ nav .n{flex:none}
         ${due.map((x) => `<div class="box pay" data-key="${x.id}"><span class="grow"><b>${esc(this.Month(x.month))}</b><br><span class="mute">${esc(tn(x.chores, '{n} chore, ready to be paid', '{n} chores, ready to be paid'))}</span></span><strong style="font-size:22px">${this.amt(Math.min(x.money, Math.max(0, me.money)), 'money')}</strong>${this.me.manage ? `<button class="btn fill" data-do="pay" data-id="${x.id}">${h('Mark as paid')}</button>` : ''}</div>`).join('')}
         <div class="acts">${this.me.manage ? `<button class="btn fill" data-do="bonus" data-p="${p}">${h('Add or take out')}</button><button class="btn" data-do="payout" data-p="${p}"${me.money > 0 ? '' : ' disabled'}>${h('Pay out')}</button>` : ''}${s.coin_rate > 0 && this.can(p) ? `<button class="btn" data-do="swap" data-p="${p}"${me.coins > 0 ? '' : ' disabled'}>${h('Exchange coins')}</button>` : ''}</div>
       </div></section>
-      ${this.sec(own ? h('Saving for') : h('{name} is saving for', { name }), goal ? `<div class="box" style="display:grid;gap:12px"><div style="display:flex;justify-content:space-between;gap:16px;align-items:baseline"><b style="font-size:20px">${esc(goal.title)}</b><span class="mute">${this.amt(goal.amount, goal.unit)}</span></div>${wave(have / goal.amount)}<span class="mute">${have >= goal.amount ? h('You can afford it!') : h('{amount} to go', { amount: this.say(goal.amount - have, goal.unit) })}</span></div>`
+      ${!s.goals ? '' : this.sec(own ? h('Saving for') : h('{name} is saving for', { name }), goal ? `<div class="box" style="display:grid;gap:12px"><div style="display:flex;justify-content:space-between;gap:16px;align-items:baseline"><b style="font-size:20px">${esc(goal.title)}</b><span class="mute">${this.amt(goal.amount, goal.unit)}</span></div>${wave(have / goal.amount)}<span class="mute">${have >= goal.amount ? h('You can afford it!') : h('{amount} to go', { amount: this.say(goal.amount - have, goal.unit) })}</span></div>`
         : this.can(p) ? `<button class="empty clip" style="width:100%" data-do="aim" data-p="${p}">${icon('mdi:flag-plus-outline')}<span>${h('Choose something to save for')}</span></button>` : this.none('mdi:flag-outline', h('No goal yet')), goal && this.can(p) ? `<button class="btn bare" data-do="aim" data-p="${p}">${h('Change')}</button>` : '')}
-      ${this.d.rewards.length ? this.sec(h('Reward shop'), `<div class="shop">${this.d.rewards.map((r) => `<button class="tile" data-key="${r.id}" data-do="buy" data-id="${r.id}" data-p="${p}"${me.coins >= r.cost && this.can(p) ? '' : ' disabled'}><span class="pic">${CLOVER}${icon(r.icon)}</span><span>${esc(r.title)}<br><span class="mute">${this.amt(r.cost, 'coins')}</span></span></button>`).join('')}</div>
+      ${s.shop && this.d.rewards.length ? this.sec(h('Reward shop'), `<div class="shop">${this.d.rewards.map((r) => `<button class="tile" data-key="${r.id}" data-do="buy" data-id="${r.id}" data-p="${p}"${me.coins >= r.cost && this.can(p) ? '' : ' disabled'}><span class="pic">${CLOVER}${icon(r.icon)}</span><span>${esc(r.title)}<br><span class="mute">${this.amt(r.cost, 'coins')}</span></span></button>`).join('')}</div>
         ${gifts.length ? `<div class="list" style="margin-top:8px">${gifts.map((c) => `<div class="row" data-key="${c.id}">${icon(c.icon)}<span class="grow"><b>${esc(c.title)}</b><span class="mute">${h('Waiting for a parent to hand it over')}</span></span></div>`).join('')}</div>` : ''}`) : ''}
       ${this.sec(h('History'), groups.length ? groups.map(([d, list]) => `<div class="sec" data-key="h${d}"><span class="mute small" style="padding:4px">${esc(this.day(d))}</span><div class="list">${list.map((r) => `<div class="row" data-key="l${r.id}">${icon(r.icon || KIND[r.kind] || 'mdi:check')}<span class="grow"><b>${esc(this.entry(r))}</b></span><span class="${r.amount < 0 ? 'minus' : ''}" style="font-weight:600">${r.amount > 0 ? '+' : ''}${this.amt(r.amount, r.unit)}</span></div>`).join('')}</div></div>`).join('') : this.none('mdi:piggy-bank-outline', h('The first finished chore shows up here')))}`;
   }
@@ -858,12 +873,12 @@ nav .n{flex:none}
   // ── family ─────────────────────────────────────────────────────────────
   family() {
     const boss = this.me.manage, wait = this.waiting(), gifts = this.d.claims.filter((c) => !c.given), due = this.d.statements.filter((x) => !x.paid && (x.money > 0 || x.coins > 0) && this.person(x.person)), months = [...new Set(due.map((x) => x.month))];
-    const ranked = [...this.earners].sort((a, b) => this.person(b).month_chores - this.person(a).month_chores), top = Math.max(1, ...ranked.map((p) => this.person(p).month_chores));
+    const race = this.d.settings.ranking, ranked = [...this.earners].sort((a, b) => (race ? this.person(b).month_chores - this.person(a).month_chores : 0) || this.first(a).localeCompare(this.first(b))), top = Math.max(1, ...ranked.map((p) => this.person(p).month_chores));
     return `${this.top('', 0, boss && wait.length ? h('{n} to approve', { n: wait.length }) : h('The family'))}
       ${boss && wait.length ? `<section class="sec" data-key="s-wait">${this.list(wait, { plain: 1, approve: 1, who: 1 })}${wait.length > 1 ? `<div style="margin-top:8px"><button class="btn tone" data-do="approveAll">${icon('mdi:check-all')}${h('Approve all')}</button></div>` : ''}</section>` : ''}
       ${boss && gifts.length ? this.sec(h('Rewards to hand over'), `<div class="list">${gifts.map((c) => `<div class="row" data-key="${c.id}">${icon(c.icon)}<span class="grow"><b>${esc(c.title)}</b><span class="mute">${esc(this.first(c.person))}</span></span><button class="btn tone" data-do="give" data-id="${c.id}">${h('Given')}</button></div>`).join('')}</div>`) : ''}
       ${boss ? months.map((m) => { const rows = due.filter((x) => x.month === m); return this.sec(h('{month} is ready to pay', { month: this.Month(m) }), `<div class="list">${rows.map((x) => `<div class="row pay" data-key="${x.id}">${this.av(x.person, 44)}<span class="grow"><b>${esc(this.first(x.person))}</b><span class="mute">${esc(tn(x.chores, '{n} chore', '{n} chores'))}${x.coins ? ', ' + h('earned {coins}', { coins: this.say(x.coins, 'coins') }) : ''}</span></span><strong>${this.amt(x.money, 'money')}</strong><button class="btn fill" data-do="pay" data-id="${x.id}">${x.money > 0 ? h('Mark as paid') : h('Got it')}</button></div>`).join('')}</div>`, `<strong>${this.amt(rows.reduce((a, x) => a + x.money, 0), 'money')}</strong>`); }).join('') : ''}
-      ${this.sec(h('This month'), `<div class="list">${ranked.map((p) => { const x = this.person(p), all = x.left + x.done_today; return `<button class="row" data-key="${p}" ${this.free ? `data-do="go" data-path="${this.to('today', p)}"` : 'data-do=""'}>${this.av(p, 56, all ? x.done_today / all : 0)}<span class="grow" style="display:grid;gap:6px"><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${esc(this.first(p))}</b>${x.streak > 1 ? `<span style="display:inline-flex;align-items:center;gap:2px;color:var(--acc)">${icon('mdi:fire', 'flame')}${x.streak}</span>` : ''}${x.away ? `<span class="mute">${h('Away')}</span>` : ''}</span>${wave(x.month_chores / top)}</span><span class="right" style="min-width:64px"><b style="font-size:22px">${x.month_chores}</b><span class="mute small">${x.month_chores === 1 ? h('chore') : h('chores')}</span></span></button>`; }).join('')}</div>`)}`;
+      ${this.sec(h('This month'), `<div class="list">${ranked.map((p) => { const x = this.person(p), all = x.left + x.done_today; return `<button class="row" data-key="${p}" ${this.free ? `data-do="go" data-path="${this.to('today', p)}"` : 'data-do=""'}>${this.av(p, 56, all ? x.done_today / all : 0)}<span class="grow" style="display:grid;gap:6px"><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${esc(this.first(p))}</b>${x.streak > 1 ? `<span style="display:inline-flex;align-items:center;gap:2px;color:var(--acc)">${icon('mdi:fire', 'flame')}${x.streak}</span>` : ''}${x.away ? `<span class="mute">${h('Away')}</span>` : ''}</span>${race ? wave(x.month_chores / top) : ''}</span><span class="right" style="min-width:64px"><b style="font-size:22px">${x.month_chores}</b><span class="mute small">${x.month_chores === 1 ? h('chore') : h('chores')}</span></span></button>`; }).join('')}</div>`)}`;
   }
 
   // ── manage ─────────────────────────────────────────────────────────────
@@ -881,7 +896,7 @@ nav .n{flex:none}
       ${this.sec(h('People'), `<div class="list">${Object.keys(this.d.people).map((p) => `<button class="row" data-key="${p}" data-do="editPerson" data-p="${p}">${this.av(p, 44)}<span class="grow"><b>${esc(this.name(p))}</b><span class="mute">${h(ROLES[this.person(p).role])}, ${h('look: {look}', { look: t(THEMES[this.person(p).theme]).toLowerCase() })}${this.person(p).away ? ', ' + h('Away').toLowerCase() : ''}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`, add('addPerson'))}
       ${this.sec(h('Reward shop'), rewards.length ? `<div class="list">${rewards.map((r) => `<button class="row" data-key="${r.id}" data-do="editReward" data-id="${r.id}">${icon(r.icon)}<span class="grow"><b>${esc(r.title)}</b></span><strong>${this.amt(r.cost, 'coins')}</strong></button>`).join('')}</div>` : this.none('mdi:gift-outline', h('Add something to spend {coins} on, like a movie night', { coins: s.coins })), add('newReward'))}
       ${this.sec(h('Languages'), `<div class="list">${[...new Set(['da', ...Object.keys(this.d.languages)])].map((l) => `<button class="row" data-key="l-${l}" data-do="go" data-path="/skilling/translate/${l}">${icon('mdi:translate')}<span class="grow"><b>${esc(this.tongue(l))}</b><span class="mute">${LANGS.includes(l) ? h('Included') + (this.d.languages[l] ? ', ' + esc(tn(this.d.languages[l], '{n} text of your own', '{n} texts of your own')) : '') : esc(tn(this.d.languages[l], '{n} text translated', '{n} texts translated'))}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`, add('addLanguage'))}
-      ${this.sec(h('Settings'), `<button class="row" data-do="settings" style="border-radius:var(--r)">${icon('mdi:cog-outline')}<span class="grow"><b>${h('Currency, approval and reminder')}</b><span class="mute">${h('{money} and {coins}', { money: s.money, coins: s.coins })}${s.reminder ? ', ' + h('reminder at {time}', { time: s.reminder }) : ''}</span></span>${icon('mdi:chevron-right')}</button>`)}</div></div>`;
+      ${this.sec(h('Settings'), `<div class="list">${Object.entries(this.sets()).map(([k, g]) => `<button class="row" data-key="set-${k}" data-do="settings" data-v="${k}">${icon(g.icon)}<span class="grow"><b>${esc(g.name)}</b><span class="mute">${esc(g.about)}</span></span>${icon('mdi:chevron-right')}</button>`).join('')}</div>`)}</div></div>`;
   }
 
   // ── translate ──────────────────────────────────────────────────────────
@@ -927,7 +942,7 @@ nav .n{flex:none}
   }
   get wordFile() { const x = this._tr; return JSON.stringify(Object.fromEntries(x.texts.map((k) => [k, x.words[k] || x.built_in[k] || ''])), null, 2); }
   async do_copyWords() { const ok = await copy(this.wordFile); this.snack(ok ? t('Copied. Paste it into a file or a message') : t('That didn’t work. Try again')); return ok; }
-  async do_shareWords() { if (await this.do_copyWords()) window.open(`https://github.com/TheRealBatBro/HA-Skilling/issues/new?title=${encodeURIComponent('Translation: ' + this._tr.l)}&body=${encodeURIComponent('Paste the copied translation here:\n\n```json\n\n```')}`, '_blank', 'noopener'); }
+  async do_shareWords() { if (await this.do_copyWords()) window.open(`https://github.com/TheRealBatBro/Skilling/issues/new?title=${encodeURIComponent('Translation: ' + this._tr.l)}&body=${encodeURIComponent('Paste the copied translation here:\n\n```json\n\n```')}`, '_blank', 'noopener'); }
   do_pasteWords() { this.open({ type: 'paste', text: '' }); }
   sheetPaste(s) { return [t('Paste a translation'), `<textarea class="in" data-bind="text" rows="8" placeholder='{"Today": "…"}'>${esc(s.text)}</textarea>`, this.foot('savePaste', h('Use it'))]; }
   async do_savePaste() {
@@ -962,7 +977,7 @@ nav .n{flex:none}
   foot(act, label, first = '') { return `${first}<button class="btn bare" data-do="close">${h('Cancel')}</button><button class="btn fill" data-do="${act}">${label}</button>`; }
   do_ask() { this._sheet.sure = true; this.draw(); }
 
-  do_newChore() { this.open({ type: 'chore', title: '', note: '', icon: 'mdi:broom', value: '10', unit: 'coins', assign: 'open', people: [], repeat: 'once', days: [], month_day: 1, every: 2, due: '', time_from: '', time_to: '', approve: this.d.settings.approve }); }
+  do_newChore() { this.open({ type: 'chore', title: '', note: '', icon: 'mdi:broom', value: String(this.d.settings.value), unit: this.d.settings.unit, assign: 'open', people: [], repeat: 'once', days: [], month_day: 1, every: 2, due: '', time_from: '', time_to: '', approve: this.d.settings.approve }); }
   do_editChore(x) { const c = this.d.chores.find((y) => y.id === x.id); if (c) this.open({ ...c, type: 'chore', value: String(c.value), due: c.due || '', people: [...c.people], days: [...c.days], own: !!(c.time_from || c.time_to) && !SLOTS.some(([, a, b]) => a === c.time_from && b === c.time_to) }); }
   do_idea(x) { const other = x.v === 'Something else'; Object.assign(this._sheet, { title: other ? '' : t(x.v), icon: x.i, named: true }); this.draw(); if (other) this.shadowRoot.querySelector('[data-bind=title]')?.focus(); }
   do_slot(x) { const [, a, b] = SLOTS[x.v]; Object.assign(this._sheet, { time_from: a, time_to: b, own: false }); this.draw(); }
@@ -1013,8 +1028,8 @@ nav .n{flex:none}
   async do_bought() { const r = this.d.rewards.find((y) => y.id === this._sheet.id); await this.keep('redeem', { person: this._sheet.person, reward: this._sheet.id }, t('It’s yours! A parent will hand it over')); if (!this._sheet && r) this.cheer(r.title, icon(r.icon)); }
   do_give(x) { this.run('give', { id: x.id }, t('Marked as given')); }
 
-  do_editPerson(x) { const p = this.person(x.p); this.open({ type: 'person', person: x.p, role: p.role, theme: p.theme, notify: p.notify, away: p.away, parents: [...p.parents] }); }
-  do_addPerson() { this.open({ type: 'person', person: '', role: 'member', theme: 'kids', notify: '', away: false, parents: [] }); }
+  do_editPerson(x) { const p = this.person(x.p); this.open({ type: 'person', person: x.p, role: p.role, theme: p.theme, notify: p.notify, away: p.away, trusted: p.trusted, allowance: p.allowance ? String(p.allowance) : '', parents: [...p.parents] }); }
+  do_addPerson() { this.open({ type: 'person', person: '', role: 'member', theme: 'kids', notify: '', away: false, trusted: false, allowance: '', parents: [] }); }
   sheetPerson(s) {
     const known = this.person(s.person), rest = Object.keys(this._hass.states).filter((e) => e.startsWith('person.') && !this.person(e)), parents = this.earners.filter((p) => this.person(p).role === 'parent');
     if (!known && !rest.length) return [t('Add a person'), `<p>${h('Everyone from Home Assistant is already here. New people are added in Home Assistant, under Settings, People.')}</p>`, `<button class="btn bare" data-do="close">${h('Close')}</button>`];
@@ -1023,11 +1038,11 @@ nav .n{flex:none}
       <div class="f"><span>${h('Role')}</span><div class="chips">${Object.entries(ROLES).map(([k, n]) => this.chip('role', k, h(n), s.role === k)).join('')}</div></div>
       <div class="f"><span>${h('Look')}</span><div class="chips">${Object.entries(THEMES).map(([k, n]) => this.chip('theme', k, h(n), s.theme === k)).join('')}</div></div>
       ${s.role === 'member' && parents.length > 1 ? `<div class="f"><span>${h('Who approves and pays? Nobody chosen means every parent')}</span><div class="chips">${parents.map((p) => this.chip('parents', p, this.av(p, 32) + esc(this.first(p)), s.parents.includes(p), 'pick')).join('')}</div></div>` : ''}
-      ${s.role !== 'tablet' ? `<label class="f"><span>${h('Send notifications to')}</span><select class="in" data-bind="notify"><option value="">${h('No notifications')}</option>${[...new Set([...(this.d.notify || []), ...(s.notify ? [s.notify] : [])])].map((n) => `<option value="${esc(n)}"${n === s.notify ? ' selected' : ''}>${esc(n.replace('mobile_app_', '').replace(/_/g, ' '))}</option>`).join('')}</select></label>${s.notify && known ? `<div><button class="btn" data-do="ping">${icon('mdi:bell-ring-outline')}${s.pinged ? h('Sent. Did it arrive?') : h('Send a test')}</button></div>` : ''}${this.sw('away', h('Away: no new chores, and the streak is safe'))}` : ''}`,
+      ${s.role !== 'tablet' ? `<label class="f"><span>${h('Send notifications to')}</span><select class="in" data-bind="notify"><option value="">${h('No notifications')}</option>${[...new Set([...(this.d.notify || []), ...(s.notify ? [s.notify] : [])])].map((n) => `<option value="${esc(n)}"${n === s.notify ? ' selected' : ''}>${esc(n.replace('mobile_app_', '').replace(/_/g, ' '))}</option>`).join('')}</select></label>${s.notify && known ? `<div><button class="btn" data-do="ping">${icon('mdi:bell-ring-outline')}${s.pinged ? h('Sent. Did it arrive?') : h('Send a test')}</button></div>` : ''}${this.field('allowance', h('Fixed pocket money each month, in {money}', { money: this.d.settings.money }), 'type="number" min="0" step="any" inputmode="decimal"')}${s.role === 'member' ? this.sw('trusted', h('Trusted: chores count without approval')) : ''}${this.sw('away', h('Away: no new chores, and the streak is safe'))}` : ''}`,
       `${known ? `<button class="btn danger" data-do="${s.sure ? 'dropPerson' : 'ask'}">${s.sure ? h('Remove, and empty the bank') : h('Remove')}</button>` : ''}<button class="btn bare" data-do="close">${h('Cancel')}</button><button class="btn fill" data-do="savePerson"${s.person ? '' : ' disabled'}>${h('Save changes')}</button>`];
   }
   async do_ping() { const s = this._sheet; if (await this.run('test_notify', { person: s.person, notify: s.notify })) { s.pinged = true; this.draw(); } }
-  do_savePerson() { const { person, role, theme, notify, away, parents } = this._sheet; this.keep('save_person', { person, role, theme, notify, away, parents }, t('Changes saved')); }
+  do_savePerson() { const { person, role, theme, notify, away, trusted, allowance, parents } = this._sheet; this.keep('save_person', { person, role, theme, notify, away, trusted, allowance: Number(allowance) || 0, parents }, t('Changes saved')); }
   do_dropPerson() { this.keep('remove_person', { person: this._sheet.person }, t('Removed')); }
 
   do_looks(x) { this.open({ type: 'looks', person: x.p }); }
@@ -1049,14 +1064,51 @@ nav .n{flex:none}
   do_saveAim() { const s = this._sheet, n = Number(s.amount) || 0; if (!s.title.trim() || !n) { s.error = t('Write what it is and what it costs'); return this.draw(); } this.keep('goal', { person: s.person, title: s.title, amount: n, unit: s.unit }, t('Goal saved')); }
   do_dropAim() { this.keep('goal', { person: this._sheet.person, title: '', amount: 0, unit: 'money' }, t('Goal removed')); }
 
-  do_settings() { const s = this.d.settings; this.open({ type: 'settings', ...s, coin_rate: s.coin_rate ? String(s.coin_rate) : '' }); }
-  sheetSettings(s) {
-    return [t('Settings'), `<div class="two">${this.field('money', h('Money'), 'maxlength="12"')}${this.field('coins', h('Coins'), 'maxlength="24"')}</div>
-      ${this.field('coin_rate', h('What is one coin worth in {money}? Empty means coins stay coins', { money: s.money }), 'type="number" min="0" step="any" inputmode="decimal"')}
-      ${this.field('reminder', h('Remind everyone about chores left at (empty for never)'), 'type="time"')}
-      ${this.sw('approve', h('New chores need a parent’s approval'))}`, this.foot('saveSettings', h('Save changes'))];
+  // every setting, in groups; only parents get here, and Home Assistant refuses anyone else
+  sets() {
+    const s = this.d.settings, on = (...keys) => keys.filter((k) => s[k]).length;
+    return {
+      money: { icon: 'mdi:cash-multiple', name: t('Money and coins'), about: t('{money} and {coins}', { money: s.money, coins: s.coins }), keys: ['money', 'coins', 'coin_rate', 'value', 'unit', 'approve'] },
+      privacy: { icon: 'mdi:shield-lock-outline', name: t('Who can see what'), about: s.bank_private ? t('Banks are private') : t('Everyone sees every bank'), keys: ['bank_private', 'bank_sensors', 'family'] },
+      children: { icon: 'mdi:account-child-outline', name: t('What children can do'), about: t('{n} of {all} are on', { n: on('looks', 'claim', 'undo', 'early', 'goals', 'shop'), all: 6 }), keys: ['looks', 'undo', 'early', 'goals', 'shop', 'claim', 'claim_max', 'open_max'] },
+      time: { icon: 'mdi:clock-outline', name: t('Time and late chores'), about: { full: t('Late chores pay in full'), half: t('Late chores pay half'), none: t('Late chores pay nothing') }[s.late], keys: ['late', 'carry', 'warn', 'reminder'] },
+      tell: { icon: 'mdi:bell-outline', name: t('Notifications'), about: t('{n} of {all} are on', { n: on('tell_new', 'tell_start', 'tell_answer', 'tell_bonus', 'tell_waiting', 'tell_month'), all: 6 }), keys: ['tell_new', 'tell_start', 'tell_answer', 'tell_bonus', 'tell_waiting', 'tell_month'] },
+      fun: { icon: 'mdi:party-popper', name: t('Fun and motion'), about: t('{n} of {all} are on', { n: on('levels', 'streaks', 'ranking', 'cheer', 'motion'), all: 5 }), keys: ['levels', 'streaks', 'ranking', 'cheer', 'motion'] },
+    };
   }
-  do_saveSettings() { const s = this._sheet; this.keep('settings', { money: s.money, coins: s.coins, coin_rate: Number(s.coin_rate) || 0, reminder: s.reminder.slice(0, 5), approve: s.approve }, t('Changes saved')); }
+  do_settings(x) {
+    const s = this.d.settings, now = Object.fromEntries(this.sets()[x.v].keys.map((k) => [k, typeof s[k] === 'number' ? (s[k] ? String(s[k]) : '') : s[k]]));
+    this.open({ type: 'settings', group: x.v, ...now });
+  }
+  sheetSettings(s) {
+    const many = 'type="number" min="0" max="99" step="1" inputmode="numeric"', pick = (k, label, list) => `<div class="f"><span>${label}</span><div class="chips">${list.map(([v, n]) => this.chip(k, v, esc(n), String(s[k] || (k === 'warn' ? '0' : '')) === String(v))).join('')}</div></div>`;
+    const body = {
+      money: () => `<div class="two">${this.field('money', h('Money'), 'maxlength="12"')}${this.field('coins', h('Coins'), 'maxlength="24"')}</div>
+        ${this.field('coin_rate', h('What is one coin worth in {money}? Empty means coins stay coins', { money: this.d.settings.money }), 'type="number" min="0" step="any" inputmode="decimal"')}
+        <div class="two">${this.field('value', h('A new chore is worth'), 'type="number" min="0" step="any" inputmode="decimal"')}${this.units(s)}</div>
+        ${this.sw('approve', h('New chores need a parent’s approval'))}`,
+      privacy: () => `${this.sw('bank_private', h('A bank can only be seen by the person it belongs to, and the parents'))}
+        ${this.sw('family', h('Children can see how the others are doing'))}
+        ${this.sw('bank_sensors', h('Make sensors of the balances'))}
+        <p class="mute">${h('Sensors can be used on dashboards and in automations, but everyone who can sign in to Home Assistant can read them, also when banks are private.')}</p>`,
+      children: () => `${this.sw('looks', h('Choose their own look'))}${this.sw('undo', h('Undo a chore they ticked off'))}${this.sw('early', h('Finish a chore before its time'))}${this.sw('goals', h('Save for a goal'))}${this.sw('shop', h('Buy in the reward shop'))}${this.sw('claim', h('Save an open chore for themselves'))}
+        <div class="two">${s.claim ? this.field('claim_max', h('Saved at a time, at most (empty for no limit)'), many) : ''}${this.field('open_max', h('Open chores a day, at most (empty for no limit)'), many)}</div>`,
+      time: () => `${pick('late', h('A chore finished too late pays'), [['full', t('Everything')], ['half', t('Half')], ['none', t('Nothing')]])}
+        <p class="mute">${h('If a parent ticks it off, it always pays everything.')}</p>
+        ${this.sw('carry', h('Keep repeating chores that weren’t done, until the next time they come up'))}
+        ${pick('warn', h('Remind before a time slot ends'), [[0, t('Never')], ...[5, 10, 15, 30, 60].map((n) => [n, t('{n} min', { n })])])}
+        ${this.field('reminder', h('Remind everyone about chores left at (empty for never)'), 'type="time"')}`,
+      tell: () => `<h3>${h('To the person')}</h3>${this.sw('tell_new', h('A new chore'))}${this.sw('tell_start', h('A time slot starts'))}${this.sw('tell_answer', h('A chore is approved or sent back'))}${this.sw('tell_bonus', h('A bonus'))}
+        <h3>${h('To the parents')}</h3>${this.sw('tell_waiting', h('A chore to approve, or a reward to hand over'))}${this.sw('tell_month', h('The month is ready to pay'))}
+        <p class="mute">${h('Choose which phone each person gets them on under People.')}</p>`,
+      fun: () => `${this.sw('levels', h('Levels'))}${this.sw('streaks', h('Days in a row'))}${this.sw('ranking', h('Sort the family by most chores this month'))}${this.sw('cheer', h('Celebrate new levels, goals and an empty list'))}${this.sw('motion', h('Moving backgrounds'))}`,
+    }[s.group];
+    return [this.sets()[s.group].name, body(), this.foot('saveSettings', h('Save changes'))];
+  }
+  do_saveSettings() {
+    const s = this._sheet, old = this.d.settings;
+    this.keep('settings', Object.fromEntries(this.sets()[s.group].keys.map((k) => [k, typeof old[k] === 'number' ? Number(s[k]) || 0 : k === 'reminder' ? s[k].slice(0, 5) : s[k]])), t('Changes saved'));
+  }
 }
 
 // ── dashboard cards ──────────────────────────────────────────────────────
@@ -1099,7 +1151,9 @@ class BankCard extends Card {
 .bk{display:grid;grid-template-columns:clamp(96px,36cqi,190px) minmax(0,1fr);gap:20px;align-items:center}.clean .bk{grid-template-columns:minmax(0,1fr)}
 .bk>div{display:grid;gap:8px;min-width:0}`;
   body(theme) {
-    const p = this.whose(), me = this.person(p), g = me.goal, now = asDate(this.d.today), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
+    const p = this.whose(), me = this.person(p), g = this.d.settings.goals && me.goal;
+    if (me.locked) return `<h2>${esc(this.first(p))}</h2>${this.lock(p)}`;
+    const now = asDate(this.d.today), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() + 1;
     return `<div class="bk">${theme === 'clean' ? '' : `<button class="jarbtn" data-do="go" data-path="${this.link('bank', p)}" aria-label="${h('Open the bank')}">${this.jar(p, theme)}</button>`}<div><h2>${esc(this.first(p))}</h2>
       <span class="big">${this.amt(me.money, 'money', 'money' + p)}</span><span style="font-size:22px;font-weight:600">${this.amt(me.coins, 'coins', 'coins' + p)}</span>
       <span class="mute small">${esc(tn(days, 'Added up tonight', 'Added up in {n} days'))}</span></div></div>
@@ -1126,8 +1180,9 @@ class FamilyCard extends Card {
   theme() { return this._config.look || this.person(this.me.person)?.theme || 'adult'; }
   body() {
     const wait = this.waiting().length;
+    if (!this.may('family') && this.me.role !== 'tablet') return `<div class="empty">${icon('mdi:lock-outline')}<span>${h('A parent has turned this off')}</span></div>`;
     return `<div class="hd"><h2 class="grow">${h('Chores today')}</h2>${this.me.manage && wait ? `<button class="btn tone" style="min-height:40px" data-do="go" data-path="/skilling/family">${h('{n} to approve', { n: wait })}</button>` : ''}</div>
-      <div class="fam">${this.earners.filter((p) => this.person(p).role === 'member' || this.person(p).left || this.person(p).month_chores).map((p) => { const x = this.person(p), all = x.left + x.done_today; return `<button class="tile" data-key="${p}" data-do="go" data-path="${this.link('today', p)}">${this.av(p, 72, all ? x.done_today / all : 0)}<span>${esc(this.first(p))}</span><span class="mute small">${x.away ? h('Away') : x.left ? h('{n} left', { n: x.left }) : all ? h('All done') : h('Free today')}</span></button>`; }).join('')}</div>`;
+      <div class="fam">${this.earners.filter((p) => !this.person(p).hidden).filter((p) => this.person(p).role === 'member' || this.person(p).left || this.person(p).month_chores).map((p) => { const x = this.person(p), all = x.left + x.done_today; return `<button class="tile" data-key="${p}" data-do="go" data-path="${this.link('today', p)}">${this.av(p, 72, all ? x.done_today / all : 0)}<span>${esc(this.first(p))}</span><span class="mute small">${x.away ? h('Away') : x.left ? h('{n} left', { n: x.left }) : all ? h('All done') : h('Free today')}</span></button>`; }).join('')}</div>`;
   }
 }
 class ApproveCard extends Card {
@@ -1152,7 +1207,7 @@ define('skilling-panel', Panel);
   define(type, cls);
   window.customCards = window.customCards || [];
   // looked up when the card picker opens, so it's in the reader's language
-  if (!window.customCards.some((c) => c.type === type)) window.customCards.push({ type, get name() { return t(name); }, get description() { return t(description); }, preview: true, documentationURL: 'https://github.com/TheRealBatBro/HA-Skilling' });
+  if (!window.customCards.some((c) => c.type === type)) window.customCards.push({ type, get name() { return t(name); }, get description() { return t(description); }, preview: true, documentationURL: 'https://github.com/TheRealBatBro/Skilling' });
 });
 // the picker needs the words before any card is on the page
 customElements.whenDefined('home-assistant').then(() => { if (!Object.keys(WORDS).length) speak(document.documentElement.lang || navigator.language); });

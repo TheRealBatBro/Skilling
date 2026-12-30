@@ -68,6 +68,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const go = (path) => { history.pushState(null, '', path); window.dispatchEvent(new CustomEvent('location-changed')); };
 const short = (person) => person.replace('person.', '');
 const DAY = 864e5;
+const GLASS = 'M52 38h96c4 12 26 18 26 44v98c0 20-12 30-30 30H56c-18 0-30-10-30-30V82c0-26 22-32 26-44z';
 const asDate = (iso) => new Date(iso.length === 10 ? iso + 'T12:00:00' : iso);
 // t() marks for translation; the words are looked up when they're shown
 const THEMES = { tots: 'Small kids', kids: 'Bigger kids', teen: 'Teen', adult: 'Adult', clean: 'Clean' };
@@ -470,19 +471,20 @@ class Base extends HTMLElement {
     });
     return out;
   }
+  // 36 coins fill it to the shoulders; the neck stays free
   jar(p, theme) {
-    const all = this.coins(p), list = all.slice(-38), seen = (this._seen[p] ??= list.length);
+    const all = this.coins(p), list = all.slice(-36), seen = (this._seen[p] ??= list.length);
     const at = (i) => {
       let row = 0, left = i;
       while (left >= (row % 2 ? 4 : 5)) { left -= row % 2 ? 4 : 5; row++; }
       const j = ((i * 7919) % 11) - 5;
-      return [(row % 2 ? 61 : 48) + left * 26 + j * 0.5, 192 - row * 18.5 + j * 0.3, (i * 47) % 50 - 25];
+      return [(row % 2 ? 62.5 : 50) + left * 25 + j * 0.4, 191 - row * 18.5 + j * 0.3, (i * 47) % 50 - 25];
     };
     const star = (r) => Array.from({ length: 10 }, (_, k) => { const a = k * Math.PI / 5, q = k % 2 ? r * 0.52 : r; return `${(q * Math.sin(a)).toFixed(1)},${(-q * Math.cos(a)).toFixed(1)}`; }).join(' ');
     const face = theme === 'tots' ? `<polygon class="f" points="${star(17)}" stroke-linejoin="round"/>` : theme === 'teen' ? '<rect class="f" x="-12" y="-12" width="24" height="24" rx="8"/><path class="n" d="M-4 4L4-4"/>' : '<circle class="f" r="13"/><circle class="n" r="8.6"/>';
     return `<svg class="jar" viewBox="0 0 200 222" role="img" aria-label="${h('{n} chores paid this month', { n: all.length })}">
-      <path class="glass" d="M52 38h96c4 12 26 18 26 44v98c0 20-12 30-30 30H56c-18 0-30-10-30-30V82c0-26 22-32 26-44z"/>
-      ${list.map((r, i) => { const [x, y, a] = at(i); return `<g data-key="${r.id}" class="c${r.unit === 'coins' ? ' gem' : ''}" style="--d:${i < seen ? i * 24 : 520}ms"><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a})">${face}</g></g>`; }).join('')}
+      <clipPath id="inside"><path d="${GLASS}"/></clipPath><path class="glass" d="${GLASS}"/>
+      <g clip-path="url(#inside)">${list.map((r, i) => { const [x, y, a] = at(i); return `<g data-key="${r.id}" class="c${r.unit === 'coins' ? ' gem' : ''}" style="--d:${i < seen ? i * 24 : 520}ms"><g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a})">${face}</g></g>`; }).join('')}</g>
       <path class="shine" d="M42 96v62"/><rect class="lid" x="44" y="14" width="112" height="25" rx="12"/></svg>`;
   }
 
@@ -584,8 +586,11 @@ class Base extends HTMLElement {
     const jar = this.shadowRoot.querySelector('.jarbtn');
     if (calm() || !jar) return;
     const to = jar.getBoundingClientRect(), x0 = from.left + from.width / 2 - 17, y0 = from.top + from.height / 2 - 17, x1 = to.left + to.width / 2 - 17, y1 = Math.max(-40, to.top + 4);
-    const s = this.coinSvg(unit), up = Math.min(y0, y1) - 70;
-    s.animate([0, 0.25, 0.5, 0.75, 1].map((k) => ({ transform: `translate(${x0 + (x1 - x0) * k}px,${(1 - k) ** 2 * y0 + 2 * (1 - k) * k * up + k * k * y1}px) rotateY(${k * 900}deg) scale(${1 + Math.sin(k * Math.PI) * 0.5})` })), { duration: 640, easing: 'cubic-bezier(.3,0,.6,1)' })
+    // around the jar and in from above, never across the glass
+    const right = x0 > to.right + 60, side = right ? to.right + 56 : to.left - 90, far = right ? Math.max(x0, side + 60) : Math.min(x0, side - 60), top = Math.max(0, y1 - 150), steps = 24;
+    const on = (k, p0, p1, p2, p3) => (1 - k) ** 3 * p0 + 3 * (1 - k) ** 2 * k * p1 + 3 * (1 - k) * k * k * p2 + k ** 3 * p3;
+    const s = this.coinSvg(unit);
+    s.animate(Array.from({ length: steps + 1 }, (_, i) => { const k = i / steps; return { transform: `translate(${on(k, x0, far, side, x1)}px,${on(k, y0, y0 - 40, top, y1)}px) rotateY(${k * 900}deg) scale(${1 + Math.sin(k * Math.PI) * 0.4 - (k === 1 ? 0.4 : 0)})`, opacity: k === 1 ? 0 : 1 }; }), { duration: 760, easing: 'cubic-bezier(.3,0,.6,1)' })
       .finished.then(() => { s.remove(); jar.classList.add('gulp'); setTimeout(() => jar.classList.remove('gulp'), 620); }).catch(() => s.remove());
   }
   // the day's list is empty: one burst, from where the last chore was

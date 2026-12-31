@@ -429,3 +429,48 @@ def test_the_month_leaves_parents_out(book, clock):
     book.set_person(EMMA, allowance=50.0)
     clock.days(30); book.roll()
     assert [s["person"] for s in book.data["statements"]] == [EMMA] and book.people[ANNA]["balance"] == 0
+
+
+def test_approval_for_the_family_and_for_each_child(book):
+    def finish(person):
+        chore = add(book, assign="person", people=[person])
+        task = next(t for t in book.tasks.values() if t["chore"] == chore)
+        return book.complete(task["id"], person)["status"]
+
+    assert finish(EMMA) == finish(OSCAR) == "pending"
+    book.set_person(EMMA, trusted=True)
+    assert (finish(EMMA), finish(OSCAR)) == ("done", "pending")
+    book.set_settings(approval=False)
+    assert finish(OSCAR) == "done"
+    assert len(todo(book, "pending")) == 3  # what was already waiting still waits
+
+
+def test_asking_to_be_paid(book, clock):
+    book.adjust(EMMA, 50, "")
+    for amount in (0, 51):
+        with pytest.raises(ChoreError):
+            book.ask_payout(EMMA, amount)
+    book.ask_payout(EMMA, 20); book.ask_payout(EMMA, 40)
+    assert [r["amount"] for r in book.data["requests"]] == [40]
+    book.adjust(EMMA, -20, "")  # nobody can ask for more than they have
+    wish = book.data["requests"][0]
+    assert wish["amount"] == 30
+    book.answer_payout(wish["id"], False)
+    assert book.people[EMMA]["balance"] == 30 and not book.data["requests"]
+    with pytest.raises(ChoreError):
+        book.answer_payout(wish["id"], True)
+    book.ask_payout(EMMA, 10)
+    book.pay_out(EMMA, 5)  # being paid is the answer
+    assert not book.data["requests"]
+    book.ask_payout(EMMA, 10); book.cancel_payout(EMMA)
+    assert not book.data["requests"]
+    book.ask_payout(EMMA, 10)
+    clock.days(30); book.roll()  # the month is ready to pay instead
+    assert not book.data["requests"] and book.data["statements"][0]["amount"] == 25
+    book.ask_payout(EMMA, 10)
+    oscar = {"manage": False, "person": OSCAR, "role": "member"}
+    assert not book.view(oscar)["requests"] and book.view({**oscar, "person": EMMA})["requests"]
+    book.set_settings(unit="coins", rate=1)
+    assert not book.data["requests"]
+    with pytest.raises(ChoreError):
+        book.ask_payout(EMMA, 10)

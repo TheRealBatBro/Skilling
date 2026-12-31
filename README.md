@@ -98,14 +98,16 @@ Everything is under **Manage → Settings**, and only parents can open it.
 
 | | You choose |
 |---|---|
-| **Money or coins** | Which of them the family uses and what it's called, what a new chore starts at, whether it needs approval, and whether parents have a bank too (off from the start). Switch at any time: everything is changed over, so everyone keeps what they have |
+| **Money or coins** | Which of them the family uses and what it's called, what a new chore starts at, and whether parents have a bank too (off from the start). Switch at any time: everything is changed over, so everyone keeps what they have |
+| **Approval** | Whether parents approve what children finish: for everyone, for some of the children, or not at all |
+| **Being paid early** | Whether children can ask to be paid before the month ends, for everyone or child by child |
 | **Who can see what** | Private banks (on from the start), whether children see how the others are doing, and sensors of the balances (off from the start) |
 | **What children can do** | Choose a look, undo, finish early, save for a goal, buy rewards, save an open chore for later, and how many open chores they can take |
 | **Time and late chores** | Late chores pay everything, half or nothing; what happens to chores that weren't done; reminders |
 | **Notifications** | Each kind on or off |
 | **Fun and motion** | Levels, days in a row, ranking, celebrations and moving backgrounds |
 
-Each person also has a role, a look, a phone for notifications, fixed monthly pocket money, and can be trusted to skip approval.
+Each person also has a role, a look, a phone for notifications, fixed monthly pocket money, and their own choice of approval and of asking to be paid early.
 
 | Role | Can |
 |---|---|
@@ -119,7 +121,7 @@ Home Assistant itself checks these rules. When banks are private, other people's
 <summary><b>How the month end works</b></summary>
 <br>
 
-Just after midnight on the 1st, each person's month is added up: money earned and fixed pocket money, minus what was already paid out or taken back. The parents get a notification and see the amounts under **Family**. **Mark as paid** takes the money out of the bank. If the family uses coins, nothing is paid out: the parents see what everyone earned, and the coins stay until they're spent in the reward shop.
+Just after midnight on the 1st, each person's month is added up: money earned and fixed pocket money, minus what was already paid out or taken back. The parents get a notification and see the amounts under **Family**. **Mark as paid** takes the money out of the bank. Children can ask for some of it earlier with **Ask to be paid** in their bank, and a parent answers. If the family uses coins, nothing is paid out: the parents see what everyone earned, and the coins stay until they're spent in the reward shop.
 
 </details>
 
@@ -145,7 +147,7 @@ Just after midnight on the 1st, each person's month is added up: money earned an
 - `sensor.skilling_<person>_left`, with days in a row and the list as attributes, `sensor.skilling_open` and `sensor.skilling_waiting`
 - `sensor.skilling_<person>_bank`, when you turn on sensors of the balances. Everyone who can sign in to Home Assistant can read them
 - Actions `skilling.add_chore`, `complete_chore`, `approve_chore` and `give_bonus`
-- Event `skilling_event` with `type`: `assigned`, `pending`, `completed`, `approved`, `rejected`, `adjusted`, `redeemed`, `paid` or `statement`
+- Event `skilling_event` with `type`: `assigned`, `pending`, `completed`, `approved`, `rejected`, `adjusted`, `redeemed`, `payout_asked`, `payout_declined`, `payout_cancelled`, `paid` or `statement`
 
 ```yaml
 # The washing machine is done: put a chore on the list

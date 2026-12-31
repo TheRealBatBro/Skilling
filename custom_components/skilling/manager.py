@@ -23,7 +23,7 @@ _LOGGER = logging.getLogger(__name__)
 SAVE_DELAY = 2
 # which setting turns off the notification about what
 TELL = {"pending": "tell_waiting", "redeemed": "tell_waiting", "approved": "tell_answer", "rejected": "tell_answer",
-        "assigned": "tell_new", "adjusted": "tell_bonus", "statement": "tell_month"}
+        "assigned": "tell_new", "payout_asked": "tell_waiting", "payout_declined": "tell_answer", "paid": "tell_answer", "adjusted": "tell_bonus", "statement": "tell_month"}
 
 
 def get_manager(hass: HomeAssistant) -> Manager:
@@ -175,6 +175,9 @@ class Manager:
         return f"{number(self.language(person), amount)} {self.currency(self.language(person))}"
 
     def _notify(self, kind: str, data: dict[str, Any]) -> None:
+        if kind in ("payout_cancelled", "payout_declined", "paid"):  # nothing left for the parents to answer
+            for parent in self.book.parents_of(data["person"]):
+                self._clear(parent, f"skilling-payout-{data['person']}")
         if not self.book.settings.get(TELL.get(kind, ""), True):
             return
         person, name = data.get("person"), self.name(data.get("person"))
@@ -206,6 +209,14 @@ class Manager:
             for parent in self.book.parents_of(person):
                 self._send(parent, "{name} picked a reward", "{title} for {value}", f"skilling-{data['claim']['id']}",
                            {"name": name, "title": data["claim"]["title"], "value": self.worth(parent, data["claim"]["cost"])})
+        elif kind == "payout_asked":
+            for parent in self.book.parents_of(person):
+                self._send(parent, "{name} would like to be paid", "{value} now, before the month ends", f"skilling-payout-{person}",
+                           {"name": name, "value": self.worth(parent, data["amount"])}, path=f"/{PANEL_URL}/family")
+        elif kind == "payout_declined":
+            self._send(person, "Not paid out this time", "Your {value} are still safe in the bank", "skilling-payout", {"value": self.worth(person, data["amount"])})
+        elif kind == "paid" and data.get("asked"):
+            self._send(person, "You've been paid", "{value} from your bank", "skilling-payout", {"value": self.worth(person, data["amount"])})
         elif kind == "statement":
             cash = self.book.settings["unit"] == MONEY
             mine: dict[str, list[dict[str, Any]]] = {}

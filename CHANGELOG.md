@@ -2,6 +2,14 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.3.0
+
+- Children can ask to be paid before the month ends, from their bank. The parents get a notification and answer under Family or in the child's bank: Paid, or Not now. Turn it off for everyone or for one child in Manage, Settings, Being paid early
+- Approval has its own place in Manage, Settings: turn it off for the whole family, or choose which children's chores a parent approves. It's also on each person, and in the setup guide
+- Made for more sizes of phones: a phone held sideways gets the compact pages with the menu at the side, and on small phones and with large text, names, tabs and buttons are no longer cut or broken in two
+- A child whose chores don't need approval can undo them, without asking a parent
+- `skilling_event` has three new types: `payout_asked`, `payout_declined` and `payout_cancelled`
+
 ## 0.2.2
 
 - In the card with the whole app, buttons at the bottom of a sheet, such as Done and Save, are no longer behind the phone's own buttons

@@ -46,10 +46,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "unit": MONEY,  # a family uses money or coins, never both
     "money": "kr",  # what they are called
     "coins": "coins",  # this one is shown in each reader's language; a name of their own is kept as it is
-    "approve": True,
+    "approval": True,  # parents approve what children finish; `trusted` leaves one child out
+    "approve": True,  # what a new chore starts out with
     "reminder": "",  # "17:00", or empty for no reminder
     "value": 10.0,  # what a new chore starts out with
     "parent_bank": False,  # parents do chores too, but without being paid for them
+    "ask_payout": True,  # children can ask for their money before the month ends; `may_ask` is each child's own
     # who can see what
     "bank_private": True,  # a bank is for its owner and the parents
     "bank_sensors": False,  # everyone with a login can read a sensor, so this is a choice of its own
@@ -113,6 +115,7 @@ def empty() -> dict[str, Any]:
         "rewards": {},
         "claims": [],
         "statements": [],
+        "requests": [],  # who would like to be paid now, at most one each
         "month": None,
         "words": {},  # translations the family wrote: {"de": {"Approve": "Genehmigen"}}
         "words_rev": 0,
@@ -147,6 +150,7 @@ class Book:
             item.setdefault("time_to", "")
         for person in self.data["people"].values():
             person.setdefault("trusted", False)
+            person.setdefault("may_ask", True)
             person.setdefault("allowance", 0.0)
         self.now = now
         self.events: list[tuple[str, dict[str, Any]]] = []
@@ -204,6 +208,7 @@ class Book:
                     if key in item:
                         item[key] = _round(item[key] * factor)
         self.settings["unit"] = unit
+        self.data["requests"] = []  # coins aren't paid out
 
     def in_use(self) -> bool:
         """Whether anything has a worth yet."""
@@ -312,6 +317,7 @@ class Book:
             "parents": [],
             "away": False,
             "trusted": False,  # their chores count without anyone approving
+            "may_ask": True,  # may ask to be paid before the month ends
             "allowance": 0.0,  # fixed pocket money each month
             "goal": None,
             "lang": "",  # the language this person last used Home Assistant in
@@ -332,6 +338,7 @@ class Book:
         if self.is_parent(person):
             self._keep_a_parent(person)
         del self.people[person]
+        self._drop_request(person)
         for task in list(self.tasks.values()):
             if task["person"] == person and task["status"] in (OPEN, PENDING):
                 if task["open"] and task["status"] == OPEN:
@@ -551,11 +558,15 @@ class Book:
                 task["full"] = task["value"]  # to give it back if it's undone
                 task["value"] = _round(task["value"] * LATE[self.settings["late"]])
         task.update(person=person, done_at=self.now().isoformat(), status=PENDING)
-        if approved or not task["approve"] or self.people[person]["trusted"]:
+        if approved or not self.needs_approval(task):
             self._settle(task, None)
         else:
             self._emit("pending", person=person, task=dict(task))
         return task
+
+    def needs_approval(self, task: dict[str, Any]) -> bool:
+        """Whether a parent has to say yes: for the family, for this chore and for this person."""
+        return self.settings["approval"] and task["approve"] and not self.people.get(task["person"] or "", {}).get("trusted")
 
     def approve(self, task_id: str, parent: str | None) -> None:
         task = self._task(task_id)
@@ -610,6 +621,10 @@ class Book:
         amount = _round(amount)
         account = self.people[person]
         account["balance"] = _round(account["balance"] + amount)
+        for request in self.data["requests"]:
+            if request["person"] == person:  # nobody can be paid more than they have
+                request["amount"] = min(request["amount"], max(0.0, account["balance"]))
+        self.data["requests"] = [r for r in self.data["requests"] if r["amount"] > 0]
         now = self.now()
         if amount or kind in ("chore", "undo"):
             self.data["ledger"].append(
@@ -624,14 +639,50 @@ class Book:
         self._post(person, amount, "bonus" if amount > 0 else "deduct", text.strip())
         self._emit("adjusted", person=person, amount=_round(amount), text=text.strip())
 
+    def _request(self, person: str) -> dict[str, Any] | None:
+        return next((r for r in self.data["requests"] if r["person"] == person), None)
+
+    def _drop_request(self, person: str) -> None:
+        self.data["requests"] = [r for r in self.data["requests"] if r["person"] != person]
+
+    def ask_payout(self, person: str, amount: float) -> None:
+        """A child would like some of their money now. Asking again changes the amount."""
+        account, amount = self._account(person), _round(amount)
+        if not (self.settings["ask_payout"] and account["may_ask"]):
+            raise ChoreError("A parent has turned that off")
+        if self.settings["unit"] != MONEY:
+            raise ChoreError("Coins aren't paid out. They can be spent in the reward shop")
+        if amount <= 0 or amount > account["balance"]:
+            raise ChoreError("There isn't that much money in the bank")
+        self._drop_request(person)
+        self.data["requests"].append({"id": new_id(), "person": person, "amount": amount, "at": self.now().isoformat()})
+        self._emit("payout_asked", person=person, amount=amount)
+
+    def cancel_payout(self, person: str) -> None:
+        if self._request(person):
+            self._drop_request(person)
+            self._emit("payout_cancelled", person=person)
+
+    def answer_payout(self, request_id: str, paid: bool) -> None:
+        request = next((r for r in self.data["requests"] if r["id"] == request_id), None)
+        if not request:
+            raise ChoreError("That has already been answered")
+        if paid:
+            self.pay_out(request["person"], request["amount"])
+        else:
+            self._drop_request(request["person"])
+            self._emit("payout_declined", person=request["person"], amount=request["amount"])
+
     def pay_out(self, person: str, amount: float) -> None:
         """Hand over money now, outside the month statement."""
         account = self._account(person)
         amount = _round(amount)
         if amount <= 0 or amount > account["balance"]:
             raise ChoreError("There isn't that much money in the bank")
+        asked = self._request(person) is not None
+        self._drop_request(person)  # being paid is the answer
         self._post(person, -amount, "payout", "")
-        self._emit("paid", person=person, amount=amount)
+        self._emit("paid", person=person, amount=amount, asked=asked)
 
     def set_goal(self, person: str, title: str, amount: float) -> None:
         account = self._account(person)
@@ -702,6 +753,8 @@ class Book:
                          "chores": max(0, count), "paid": None}
             self.data["statements"].append(statement)
             made.append(statement)
+            if statement["amount"] and self.settings["unit"] == MONEY:
+                self._drop_request(person)  # the month is ready to pay, so there's nothing left to ask for
         if made:
             self._emit("statement", month=month, statements=[dict(s) for s in made])
 
@@ -794,7 +847,7 @@ class Book:
         ]
         return {
             **data, "people": people, "tasks": tasks, "chores": [],
-            **{k: [x for x in data[k] if not locked(x["person"]) and not hidden(x["person"])] for k in ("ledger", "claims", "statements")},
+            **{k: [x for x in data[k] if not locked(x["person"]) and not hidden(x["person"])] for k in ("ledger", "claims", "statements", "requests")},
         }
 
     def snapshot(self) -> dict[str, Any]:
@@ -815,4 +868,5 @@ class Book:
             "rewards": list(self.data["rewards"].values()),
             "claims": rows("claims")[-60:],
             "statements": rows("statements")[-120:],
+            "requests": rows("requests"),
         }

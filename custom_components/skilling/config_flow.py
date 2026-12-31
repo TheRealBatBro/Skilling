@@ -69,7 +69,7 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="not_running")
         self.book = entry.runtime_data.book
         self.settings = dict(self.book.settings)
-        self.people = {p: {k: v[k] for k in ("role", "theme", "notify", "allowance", "trusted", "parents")} for p, v in self.book.people.items()}
+        self.people = {p: {k: v[k] for k in ("role", "theme", "notify", "allowance", "trusted", "may_ask", "parents")} for p, v in self.book.people.items()}
         return await self.async_step_currency()
 
     def _called(self, unit: str) -> str:
@@ -121,7 +121,8 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
         if turns:
             fields[vol.Required("rate", default=now.get("rate", 1))] = _number(1_000_000, "any")
         fields[vol.Required("value", default=now["value"])] = _number(1_000_000, "any")
-        fields[vol.Required("approve", default=now["approve"])] = sel.BooleanSelector()
+        for key in ("approval", "approve"):
+            fields[vol.Required(key, default=now[key])] = sel.BooleanSelector()
         return self._form(unit, fields, errors)
 
     # ── the family ─────────────────────────────────────────────────────
@@ -151,22 +152,25 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
             elif set(self.people) - set(chosen) and self.book:
                 errors["base"] = "missing"  # leaving out would empty a bank, so that is done on the page
             else:
-                self.settings["parent_bank"] = user_input["parent_bank"]
+                self.settings.update({k: user_input[k] for k in ("parent_bank", "ask_payout") if k in user_input})
                 before, self.people = self.people, {}
                 for role, people in roles.items():
                     for person in people:
-                        old = before.get(person, {"theme": FIRST_LOOK[role], "notify": "", "allowance": 0.0, "trusted": False, "parents": []})
+                        old = before.get(person, {"theme": FIRST_LOOK[role], "notify": "", "allowance": 0.0, "trusted": False, "may_ask": True, "parents": []})
                         self.people[person] = {**old, "role": role}
                 self.queue = [p for p, v in self.people.items() if v["role"] != ROLE_TABLET]
                 return await self.async_step_person()
         else:
             roles = {r: [p for p, v in self.people.items() if v["role"] == r] for r in (ROLE_PARENT, ROLE_MEMBER, ROLE_TABLET)} if self.people else await self._first_guess()
         self.step = 3
+        now = {**self.settings, **(user_input or {})}
         return self._form("family", {
             vol.Required("parents", default=roles[ROLE_PARENT]): PEOPLE,
             vol.Optional("children", default=roles[ROLE_MEMBER]): PEOPLE,
             vol.Optional("screens", default=roles[ROLE_TABLET]): PEOPLE,
-            vol.Required("parent_bank", default=(user_input or self.settings)["parent_bank"]): sel.BooleanSelector(),
+            vol.Required("parent_bank", default=now["parent_bank"]): sel.BooleanSelector(),
+            # coins aren't paid out
+            **({vol.Required("ask_payout", default=now["ask_payout"]): sel.BooleanSelector()} if self.settings["unit"] == MONEY else {}),
         }, errors)
 
     async def async_step_person(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -174,6 +178,8 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             person = self.people[self.queue.pop(0)]
             phone = user_input.pop("notify", NO_PHONE)
+            if "approval" in user_input:
+                user_input["trusted"] = not user_input.pop("approval")
             person.update(user_input, notify="" if phone == NO_PHONE else phone)
         if not self.queue:
             return await self._next_page()
@@ -189,7 +195,10 @@ class SkillingConfigFlow(ConfigFlow, domain=DOMAIN):
         if now["role"] == ROLE_MEMBER or self.settings["parent_bank"]:
             fields[vol.Required("allowance", default=now["allowance"])] = _number(1_000_000, "any")
         if now["role"] == ROLE_MEMBER:
-            fields[vol.Required("trusted", default=now["trusted"])] = sel.BooleanSelector()
+            if self.settings["approval"]:
+                fields[vol.Required("approval", default=not now["trusted"])] = sel.BooleanSelector()
+            if self.settings["ask_payout"] and self.settings["unit"] == MONEY:
+                fields[vol.Required("may_ask", default=now["may_ask"])] = sel.BooleanSelector()
             if len(parents) > 1:
                 fields[vol.Optional("parents", default=[p for p in now["parents"] if p in parents])] = sel.EntitySelector(
                     sel.EntitySelectorConfig(include_entities=parents, multiple=True))

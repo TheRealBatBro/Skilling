@@ -15,12 +15,14 @@
           "money": "Valuta",
           "rate": "Hvad var én mønt værd?",
           "value": "En ny pligt er værd",
+          "approval": "Forældre godkender det, børn klarer",
           "approve": "Nye pligter skal godkendes af en forælder"
         },
         "data_description": {
           "money": "Vises ved alle beløb, fx kr eller €.",
           "rate": "Alt regnes om til denne pris, så alle beholder det, de har.",
-          "value": "Hvad beløbet starter på, når du tilføjer en pligt."
+          "value": "Hvad beløbet starter på, når du tilføjer en pligt.",
+          "approval": "Slå det fra, så tæller alle pligter med det samme. Det kan også slås fra for hvert barn."
         }
       },
       "coins": {
@@ -30,11 +32,13 @@
           "coins": "Hvad hedder mønterne?",
           "rate": "Hvad er én mønt værd i de gamle penge?",
           "value": "En ny pligt er værd",
+          "approval": "Forældre godkender det, børn klarer",
           "approve": "Nye pligter skal godkendes af en forælder"
         },
         "data_description": {
           "rate": "Alt regnes om til denne pris, så alle beholder det, de har.",
-          "value": "Hvad beløbet starter på, når du tilføjer en pligt."
+          "value": "Hvad beløbet starter på, når du tilføjer en pligt.",
+          "approval": "Slå det fra, så tæller alle pligter med det samme. Det kan også slås fra for hvert barn."
         }
       },
       "family": {
@@ -44,11 +48,13 @@
           "parents": "Forældre",
           "children": "Børn",
           "screens": "Fælles skærme",
-          "parent_bank": "Forældre har også en bank"
+          "parent_bank": "Forældre har også en bank",
+          "ask_payout": "Børn kan bede om udbetaling, før måneden slutter"
         },
         "data_description": {
           "screens": "Fx en tablet på væggen. Den kan krydse pligter af for alle.",
-          "parent_bank": "Når det er slået fra, laver forældre pligter uden at få penge for dem."
+          "parent_bank": "Når det er slået fra, laver forældre pligter uden at få penge for dem.",
+          "ask_payout": "En forælder får ønsket og bestemmer. Det kan slås fra for hvert barn."
         }
       },
       "person": {
@@ -58,8 +64,9 @@
           "theme": "Stil",
           "notify": "Send notifikationer til",
           "allowance": "Faste lommepenge hver måned, i {unit}",
-          "trusted": "Betroet: pligter tæller uden godkendelse",
-          "parents": "Hvem godkender og betaler?"
+          "approval": "En forælder godkender deres pligter",
+          "parents": "Hvem godkender og betaler?",
+          "may_ask": "Kan bede om udbetaling, før måneden slutter"
         },
         "data_description": {
           "theme": "Siden viser alle stilarter, og stilen kan altid skiftes der.",
@@ -115,9 +122,9 @@
         "data": {
           "tell_new": "En ny pligt",
           "tell_start": "Et tidsrum begynder",
-          "tell_answer": "En pligt er godkendt eller sendt tilbage",
+          "tell_answer": "En pligt godkendes eller sendes tilbage, eller svar om udbetaling",
           "tell_bonus": "En bonus",
-          "tell_waiting": "En pligt at godkende eller en belønning at give",
+          "tell_waiting": "En pligt at godkende, en belønning at give eller et ønske om udbetaling",
           "tell_month": "Månedens regnskab"
         }
       },

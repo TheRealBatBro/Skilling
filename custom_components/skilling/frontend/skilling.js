@@ -600,8 +600,8 @@ dialog{touch-action:pan-y}
 /* kept in the window, also when the dashboard behind it is scrolled */
 dialog,.sky~dialog{position:fixed}
 dialog:before{content:"";flex:none;width:36px;height:4px;border-radius:2px;background:var(--mute);opacity:.6;margin:12px auto}
-.bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 24px calc(16px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));flex:none}
-.bar .danger{margin-right:auto}
+.bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 24px calc(16px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));flex:none}
+.bar .btn{white-space:nowrap}.bar .danger{margin-right:auto}
 @media(min-width:720px){dialog{margin:auto;border-radius:32px;max-height:86dvh}@keyframes up{from{transform:scale(.92);opacity:0}}dialog:before{visibility:hidden;margin:6px}}
 .oops{margin:0;padding:12px 24px 0;color:var(--bad);font-weight:600}
 .f{display:grid;gap:8px;min-width:0}
@@ -624,7 +624,7 @@ textarea.in{resize:vertical;min-height:76px}
 @keyframes pop{from{transform:translateY(80px) scale(.9);opacity:0}}
 
 /* looks to choose from */
-.looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:560px){.looks{grid-template-columns:repeat(5,minmax(0,1fr))}.lookb{min-height:176px}}dialog:has(>.s-looks){width:min(860px,100%)}
+.looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:560px){.looks{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}.lookb{min-height:176px}}dialog:has(>.s-looks){width:min(860px,100%)}
 .lookb{display:flex;align-items:flex-end;min-height:148px;padding:10px;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:650;border-radius:22px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden;container-type:inline-size;transition:transform .35s var(--spring);content-visibility:auto;contain-intrinsic-size:auto 148px}
 .lookb:active{transform:scale(.96)}
 .lookb .sky{--sh:440px;inset:0 auto auto 0;width:250%;height:250%;transform:scale(.4);transform-origin:0 0}
@@ -920,6 +920,8 @@ class Base extends HTMLElement {
   get savers() { return this.earners.filter((p) => this.banked(p)); }
   get saver() { return this.savers.find((p) => this.person(p).role === 'member') || this.savers[0]; }
   lock(p) { return `<div class="empty">${icon('mdi:lock-outline')}<span>${h('Only {name} and the parents can see this bank', { name: this.first(p) })}</span></div>`; }
+  // whether a parent has to say yes: for the family, for this chore and for this person
+  needsOk(x) { return this.d.settings.approval && x.approve && !this.person(x.person)?.trusted; }
   // what a chore pays right now
   value(x) { if (x.person && !this.banked(x.person)) return 0; const late = !this.me.manage && x.status === 'open' && this.phase(x) === 'late'; return late ? x.value * ({ half: 0.5, none: 0 }[this.d.settings.late] ?? 1) : x.value; }
 
@@ -981,7 +983,7 @@ class Base extends HTMLElement {
     const mine = this.me.manage || this.me.role === 'tablet' || !x.person || x.person === this.me.person, title = x.title;
     let end = '';
     if (opt.approve) end = `<button class="ib" data-do="reject" data-id="${x.id}" aria-label="${h('Send {title} back', { title })}">${icon('mdi:undo-variant')}</button><button class="ib on" data-do="approve" data-id="${x.id}" aria-label="${h('Approve {title}', { title })}">${icon('mdi:check-bold')}</button>`;
-    else if (!todo) end = mine && this.may('undo') && (x.status === 'pending' || this.me.manage || !x.approve) ? `<button class="ib" data-do="undo" data-id="${x.id}" aria-label="${h('Undo {title}', { title })}">${icon('mdi:undo-variant')}</button>` : '';
+    else if (!todo) end = mine && this.may('undo') && (x.status === 'pending' || this.me.manage || !this.needsOk(x)) ? `<button class="ib" data-do="undo" data-id="${x.id}" aria-label="${h('Undo {title}', { title })}">${icon('mdi:undo-variant')}</button>` : '';
     else if (mine && (this.may('early') || !['soon', 'ahead'].includes(ph))) end = `<button class="tick" data-do="tick" data-id="${x.id}" aria-label="${h('Done: {title}', { title })}">${COOKIE}${icon('mdi:check-bold')}</button>`;
     return `<article class="task${x.status === 'done' ? ' was' : ''}${ph === 'due' ? ' due' : ph === 'soon' ? ' soon' : ''}" data-key="${x.id}" style="--n:${n % 5}"><div class="pic">${COOKIE}${icon(x.icon)}</div>
       <div class="grow"><div class="t">${esc(title)}</div>${x.note && todo ? `<div class="mute small">${esc(x.note)}</div>` : ''}<div class="m">${who}${day}${slot}${opt.claim ? this.claimer(x) : ''}${opt.claim === undefined ? this.taken(x) : ''}</div></div>
@@ -989,10 +991,10 @@ class Base extends HTMLElement {
   }
   claimer(t) {
     const p = this.focus;
-    if (t.open && !t.person && p && this.may('claim') && (this.me.manage || this.me.role === 'tablet' || p === this.me.person)) return `<button class="btn bare small" style="min-height:32px;margin-left:-12px" data-do="claim" data-id="${t.id}">${p === this.me.person ? h('Save it for me') : h('Save it for {name}', { name: this.first(p) })}</button>`;
+    if (t.open && !t.person && p && this.may('claim') && (this.me.manage || this.me.role === 'tablet' || p === this.me.person)) return `<button class="btn bare small" style="min-height:44px;margin:-6px 0 -6px -12px" data-do="claim" data-id="${t.id}">${p === this.me.person ? h('Save it for me') : h('Save it for {name}', { name: this.first(p) })}</button>`;
     return '';
   }
-  taken(x) { return x.open && x.person && x.status === 'open' && this.can(x.person) ? `<button class="btn bare small" style="min-height:32px;margin-left:-12px" data-do="release" data-id="${x.id}">${h('Let someone else')}</button>` : ''; }
+  taken(x) { return x.open && x.person && x.status === 'open' && this.can(x.person) ? `<button class="btn bare small" style="min-height:44px;margin:-6px 0 -6px -12px" data-do="release" data-id="${x.id}">${h('Let someone else')}</button>` : ''; }
   list(tasks, opt = {}) { return `<div class="list${opt.plain ? '' : ' do'}">${tasks.map((x, i) => this.row(x, opt, i)).join('')}</div>`; }
 
   // the person this screen is about; null means the whole family
@@ -1055,7 +1057,7 @@ class Base extends HTMLElement {
     window.dispatchEvent(new CustomEvent('haptic', { detail: 'success' }));
     if (!calm()) await new Promise((r) => setTimeout(r, 260));
     card?.classList.add('gone');
-    const worth = this.value({ ...y, person: p }), direct = !y.approve || this.me.manage || this.person(p).trusted, value = this.say(worth);
+    const worth = this.value({ ...y, person: p }), direct = this.me.manage || !this.needsOk({ ...y, person: p }), value = this.say(worth);
     const said = !worth ? t('Done!') : !direct ? t('Done! {value} after a parent’s OK', { value }) : p === this.me.person ? t('{value} in your bank', { value }) : t('{value} in {whose} bank', { value, whose: of(this.first(p)) });
     const ok = await this.run('complete', { task: y.id, person: p }, said, this.may('undo') ? y.id : undefined);
     this._busy = null;
@@ -1190,6 +1192,9 @@ class Base extends HTMLElement {
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
 // What each version added, newest first. Every version needs a line of its own here; a test checks it.
 const ADDED = [
+  ['0.3.0', 'mdi:hand-coin-outline', 'Ask to be paid', 'Children can ask for their money before the month ends, and a parent says yes or no'],
+  ['0.3.0', 'mdi:check-decagram-outline', 'Approval, child by child', 'Choose under Settings whose chores a parent approves, or turn it off for everyone'],
+  ['0.3.0', 'mdi:cellphone', 'Every size of phone', 'Small and folding phones, large text, and phones held sideways'],
   ['0.2.2', 'mdi:gesture-tap-button', 'Buttons in reach', 'With the whole app in a pop-up on a phone, buttons, messages and the menu stay on the screen'],
   ['0.2.1', 'mdi:view-dashboard-outline', 'Scenery that fits its card', 'With the whole app on a dashboard, what floats up in the background keeps to the card'],
   ['0.2.0', 'mdi:check-decagram-outline', 'The first finished version', 'New betas are now only offered to those who ask for them'],
@@ -1207,11 +1212,11 @@ const VIEWS = { today: ['Today', 'mdi:checkbox-marked-circle-auto-outline'], ban
 class Panel extends Base {
   static css = `
 :host{height:100vh;height:100dvh;overflow:hidden;margin:calc(-1*var(--pt,0px)) 0 calc(-1*var(--pb,0px))}
-.app{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;transition:background .6s}
+.app{height:100%;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);transition:background .6s}
 .app.layer{display:block;height:0}
 main{overflow:auto;overflow-x:clip;padding:0 16px 120px;position:relative;z-index:1;grid-row:1}
 .sky{grid-area:1/1/-1/-1;position:absolute}
-@media (max-width:899px){.sky{bottom:calc(58px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}}
+@media ((max-width:599px) or ((max-width:899px) and (min-height:501px))){.sky{bottom:calc(58px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}}
 .wrap{display:grid;gap:28px;max-width:1180px;margin:0 auto;grid-template-columns:minmax(0,1fr)}
 .top{display:flex;align-items:center;gap:8px;min-height:64px;padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px))}
 .top .who{flex:1;min-width:0}
@@ -1248,7 +1253,7 @@ nav em{position:absolute;right:8px;top:-3px;min-width:20px;height:20px;padding:0
 .tile:disabled{opacity:1}.tile:disabled .pic{filter:grayscale(1);opacity:.5}
 .row{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;background:var(--surf);border-radius:var(--rs);overflow:hidden}
 .list>.row:first-child{border-top-left-radius:var(--r);border-top-right-radius:var(--r)}.list>.row:last-child{border-bottom-left-radius:var(--r);border-bottom-right-radius:var(--r)}
-.row .grow b{font-weight:600;display:block;overflow-wrap:anywhere}
+.row .grow b{font-weight:600;display:block;overflow-wrap:break-word}
 .right b{display:block;line-height:1.1}
 .minus{color:var(--mute)}
 .words .task.f{display:grid;gap:8px;padding:14px 16px}.words .in{min-height:48px;background:var(--surf2);field-sizing:content}.words span{overflow-wrap:anywhere;font-weight:400}
@@ -1256,17 +1261,18 @@ nav em{position:absolute;right:8px;top:-3px;min-width:20px;height:20px;padding:0
 .news>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px 24px}.news p{display:flex;gap:12px;align-items:flex-start}.news .pic{width:42px!important;height:42px;color:var(--on-pc)!important}.news .pic .shape{display:block!important}
 .words .late{color:var(--bad)}
 .sheet .two{align-items:start}.sheet h3{font-size:16px;font-weight:600;margin-top:4px}
+.both{display:flex;gap:4px}.kid{display:flex;align-items:center;gap:12px;font-weight:600}
 .pay{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}.pay .grow{min-width:140px}
 /* tabs, and parts that fold on a phone */
 .tabs{display:flex;gap:4px;padding:4px;border-radius:26px;background:var(--surf);overflow-x:auto;scrollbar-width:none}
-.tabs button{flex:1 0 auto;min-height:44px;padding:0 10px;border-radius:22px;font-weight:600;font-size:14px;color:var(--mute);transition:background .25s,border-radius .35s var(--spring)}
+.tabs button{flex:1 0 auto;min-height:44px;padding:0 min(10px,1.9cqi);border-radius:22px;font-weight:600;font-size:clamp(11.5px,3.75cqi,14px);color:var(--mute);transition:background .25s,border-radius .35s var(--spring)}
 .tabs button[aria-pressed=true]{background:var(--pri);color:var(--on-pri)}
 .clean .tabs,.clean .tabs button{border-radius:4px}
 .fold{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 4px;text-align:left}
 .fold>ha-icon{color:var(--mute);transition:transform .35s var(--spring)}.fold[aria-expanded=true]>ha-icon{transform:rotate(180deg)}
 .fold.who1{padding:8px 14px 8px 8px;min-height:60px;background:var(--surf);border-radius:var(--rs)}
 .vin{display:grid;gap:24px}
-@media (max-width:899px){
+@media ((max-width:599px) or ((max-width:899px) and (min-height:501px))){
 main{padding-bottom:28px}
 nav{padding-top:6px;padding-bottom:calc(6px + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));align-items:center}
 nav .n{order:1;gap:1px;font-size:12px}nav .n span{width:54px;height:30px}
@@ -1278,7 +1284,8 @@ nav .n:nth-of-type(n+3){order:3}
 :host([data-down]) .top:before{opacity:1}
 .top>*{position:relative}
 }
-@media (max-width:719px){
+/* a phone held sideways is wide but low, so it's a phone all the same */
+@media ((max-width:719px) or (max-height:500px)){
 main{padding-left:12px;padding-right:12px}
 .wrap,.cols{gap:14px}.people{gap:8px}
 .top:before{inset:0 -12px}.top h1{padding:0;font-size:24px}
@@ -1292,7 +1299,10 @@ h1{font-size:26px}.teen h1{font-size:34px}.tots h1{font-size:30px}
 .tots .list.do{gap:8px}.tots .list.do .task{min-height:0;padding:10px 10px 10px;gap:4px}
 .tots .list.do .pic{width:62px;height:62px}.tots .list.do .pic ha-icon{--mdc-icon-size:36px}.tots .list.do .tick{height:48px}
 .row{min-height:56px;padding:6px 14px;gap:12px}.box{padding:14px 16px}.empty{padding:14px 16px}
-.pay{flex-wrap:nowrap;gap:10px}.pay .grow{min-width:0}.pay .btn{min-height:44px;padding:0 14px}
+.pay{gap:10px}.pay .grow{min-width:0}.pay .btn{min-height:44px;padding:0 14px}
+.row.pay,.box.pay:has(.both){display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 12px}.pay:has(.both) .av,.row.pay .av{grid-row:1/3}
+.row.pay .grow,.pay:has(.both) .grow{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;align-self:end}.row.pay strong,.pay:has(.both) strong{grid-area:2/2;justify-self:start}.row.pay>.btn,.pay .both{grid-area:1/3/3/4}
+.bar .btn{padding:0 16px}
 .vault{grid-template-columns:minmax(0,1fr) 96px;gap:10px 14px}.vault .jarbtn{grid-area:1/2/3/3}.clean .vault{grid-template-columns:minmax(0,1fr)}
 .kids .sky .fish{opacity:.4}.vin{display:contents}.vin>*{grid-column:1/-1}.vin>h1,.vin>.sums{grid-column:1}.vin>h1{font-size:22px}
 .shop{display:flex;overflow-x:auto;gap:8px;margin:0 -12px;padding:0 12px;scroll-snap-type:x proximity;scroll-padding:12px;scrollbar-width:none}
@@ -1309,7 +1319,7 @@ h1{font-size:26px}.teen h1{font-size:34px}.tots h1{font-size:30px}
 .cols.split{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px}
 .hero{grid-template-columns:minmax(0,1fr) 250px}
 }
-@media (min-width:900px){
+@media ((min-width:900px) or ((min-width:600px) and (max-height:500px))){
 .snack{bottom:28px}
 .app{grid-template:minmax(0,1fr)/96px minmax(0,1fr)}
 main{grid-area:1/2;padding:0 32px 48px}
@@ -1317,13 +1327,25 @@ nav{grid-area:1/1;flex-direction:column;justify-content:flex-start;align-items:c
 nav .n{flex:none}
 .fab{position:static;width:60px;height:60px;box-shadow:none;order:-1;margin-bottom:12px}
 }
+@media ((min-width:600px) and (max-height:500px)){
+.app{grid-template-columns:76px minmax(0,1fr)}main{padding:0 16px 20px}
+nav{gap:2px;padding:6px 0;justify-content:center;overflow-y:auto;scrollbar-width:none}nav .n{gap:0;font-size:12px}nav .n span{width:52px;height:30px}
+.fab{width:52px;height:44px;border-radius:16px;margin-bottom:6px}
+.top{min-height:52px}.tabs{top:4px}
+.vault{grid-template-columns:minmax(0,1fr) 96px;gap:10px 14px}.clean .vault,.clean .hero{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr) 88px}
+}
+@media (max-width:374px){
+.task{gap:8px;padding:6px 6px 6px 10px}.pic{width:36px;height:36px}.tick{width:46px;height:46px}.price{padding:3px 8px}.adult .price,.clean .price{padding:0}
+.chip{padding:0 13px}.bar{gap:2px;padding-left:10px;padding-right:10px}.bar .btn{padding:0 11px}.who button{padding-right:12px}
+.row{gap:10px;padding:6px 12px}nav{padding-left:2px;padding-right:2px;gap:0}nav .n{font-size:11.5px;min-width:0}nav .n span{width:min(54px,100%)}.fab{width:48px;margin:0 2px}
+}
 `;
   constructor() {
     super();
     this.shadowRoot.addEventListener('change', (e) => { const k = e.target.dataset?.word; if (k !== undefined) this.word(k, e.target.value); });
     this.shadowRoot.addEventListener('scroll', (e) => { if (e.target.localName === 'main') this.toggleAttribute('data-down', e.target.scrollTop > 6); }, { capture: true, passive: true });
     this._open = {};
-    this._small = matchMedia('(max-width:719px)');
+    this._small = matchMedia('((max-width:719px) or (max-height:500px))');
     this._resized = () => this.draw();
     this._room = new ResizeObserver(() => this.fit());
     this.shadowRoot.addEventListener('input', (e) => { if (e.target.dataset?.find) this.find(e.target.value); });
@@ -1350,7 +1372,7 @@ nav .n{flex:none}
     this._shown = key;
   }
   get phone() { return this._small.matches; }
-  get wide() { return innerWidth >= 900; }
+  get wide() { return innerWidth >= 900 || (innerWidth >= 600 && innerHeight <= 500); }
   // a part that's folded on a phone and always open elsewhere
   fold(key, title, n, body) {
     if (!this.phone) return this.sec(title, body);
@@ -1394,7 +1416,7 @@ nav .n{flex:none}
   html(theme) {
     if (!Object.keys(this.d.people).length) return this.setup();
     if (!this.me.role && !this.me.manage) return `<main><div class="wrap"><div class="top">${this.menu()}</div>${this.none('mdi:account-question', h('You aren’t part of the family here yet. Ask a parent to add you under Manage'))}</div></main>`;
-    const v = this.view, wait = this.me.manage ? this.waiting().length + this.d.claims.filter((c) => !c.given).length : 0;
+    const v = this.view, wait = this.me.manage ? this.waiting().length + this.wishes().length + this.d.claims.filter((c) => !c.given).length : 0;
     const seg = this.parts[1] && this.free ? '/' + this.parts[1] : '';
     return `<main><div class="wrap">${this[v](theme)}</div></main>
       <nav aria-label="Skilling">${Object.entries(VIEWS).filter(([k]) => this.shows(k)).map(([k, [n, i]]) => `<button class="n" data-do="go" data-path="/skilling/${k}${k === 'today' || k === 'bank' ? seg : ''}"${k === v || (v === 'translate' && k === 'manage') ? ' aria-current="page"' : ''}><span>${icon(i)}</span>${h(n)}${k === 'family' && wait ? `<em>${wait}</em>` : ''}</button>`).join('')}
@@ -1462,7 +1484,8 @@ nav .n{flex:none}
         <div class="sums"><div class="sum"><span class="big">${this.amt(me.balance, 'bank' + p)}</span><span class="mute">${h('in the bank')}</span></div></div>
         <p class="mute">${esc(tn(me.month_chores, '{n} chore so far in {month}.', '{n} chores so far in {month}.', { month }))} ${days > 1 ? h('The month is added up in {n} days.', { n: days }) : h('The month is added up tonight.')}</p>
         ${due.map((x) => `<div class="box pay" data-key="${x.id}"><span class="grow"><b>${esc(this.Month(x.month))}</b><br><span class="mute">${esc(tn(x.chores, '{n} chore, ready to be paid', '{n} chores, ready to be paid'))}</span></span><strong style="font-size:22px">${this.amt(Math.min(x.amount, Math.max(0, me.balance)))}</strong>${this.me.manage ? `<button class="btn fill" data-do="pay" data-id="${x.id}">${h('Mark as paid')}</button>` : ''}</div>`).join('')}
-        <div class="acts">${this.me.manage ? `<button class="btn fill" data-do="bonus" data-p="${p}">${h('Add or take out')}</button>${this.cash ? `<button class="btn" data-do="payout" data-p="${p}"${me.balance > 0 ? '' : ' disabled'}>${h('Pay out')}</button>` : ''}` : ''}</div>
+        ${this.wishes(p).map((x) => (this.me.manage ? this.wish(x, 'box') : `<div class="box pay" data-key="${x.id}">${icon('mdi:hand-coin-outline')}<span class="grow"><b>${h('You’ve asked for {value}', { value: this.say(x.amount) })}</b><br><span class="mute">${h('Waiting for a parent’s answer')}</span></span>${this.can(p) ? `<button class="btn bare" data-do="unask" data-p="${p}">${h('Take back')}</button>` : ''}</div>`)).join('')}
+        <div class="acts">${this.mayAsk(p) ? `<button class="btn fill" data-do="wish" data-p="${p}"${me.balance > 0 ? '' : ' disabled'}>${icon('mdi:hand-coin-outline')}${h('Ask to be paid')}</button>` : ''}${this.me.manage ? `<button class="btn fill" data-do="bonus" data-p="${p}">${h('Add or take out')}</button>${this.cash ? `<button class="btn" data-do="payout" data-p="${p}"${me.balance > 0 ? '' : ' disabled'}>${h('Pay out')}</button>` : ''}` : ''}</div>
       </div></section>
       ${!s.goals ? '' : this.sec(own ? h('Saving for') : h('{name} is saving for', { name }), goal ? `<div class="box" style="display:grid;gap:12px"><div style="display:flex;justify-content:space-between;gap:16px;align-items:baseline"><b style="font-size:20px">${esc(goal.title)}</b><span class="mute">${this.amt(goal.amount)}</span></div>${wave(have / goal.amount)}<span class="mute">${have >= goal.amount ? h('You can afford it!') : h('{amount} to go', { amount: this.say(goal.amount - have) })}</span></div>`
         : this.can(p) ? `<button class="empty clip" style="width:100%" data-do="aim" data-p="${p}">${icon('mdi:flag-plus-outline')}<span>${h('Choose something to save for')}</span></button>` : this.none('mdi:flag-outline', h('No goal yet')), goal && this.can(p) ? `<button class="btn bare" data-do="aim" data-p="${p}">${h('Change')}</button>` : '')}
@@ -1477,6 +1500,7 @@ nav .n{flex:none}
     const race = this.d.settings.ranking, ranked = [...this.earners].sort((a, b) => (race ? this.person(b).month_chores - this.person(a).month_chores : 0) || this.first(a).localeCompare(this.first(b))), top = Math.max(1, ...ranked.map((p) => this.person(p).month_chores));
     return `${this.top('', 0, boss && wait.length ? h('{n} to approve', { n: wait.length }) : h('The family'))}
       ${boss && wait.length ? `<section class="sec" data-key="s-wait">${this.list(wait, { plain: 1, approve: 1, who: 1 })}${wait.length > 1 ? `<div style="margin-top:8px"><button class="btn tone" data-do="approveAll">${icon('mdi:check-all')}${h('Approve all')}</button></div>` : ''}</section>` : ''}
+      ${boss && this.wishes().length ? this.sec(h('Asking to be paid'), `<div class="list">${this.wishes().map((x) => this.wish(x, 'row')).join('')}</div>`) : ''}
       ${boss && gifts.length ? this.sec(h('Rewards to hand over'), `<div class="list">${gifts.map((c) => `<div class="row" data-key="${c.id}">${icon(c.icon)}<span class="grow"><b>${esc(c.title)}</b><span class="mute">${esc(this.first(c.person))}</span></span><button class="btn tone" data-do="give" data-id="${c.id}">${h('Given')}</button></div>`).join('')}</div>`) : ''}
       ${boss ? months.map((m) => { const rows = due.filter((x) => x.month === m); return this.sec(this.cash ? h('{month} is ready to pay', { month: this.Month(m) }) : h('{month} is over', { month: this.Month(m) }), `<div class="list">${rows.map((x) => `<div class="row pay" data-key="${x.id}">${this.av(x.person, 44)}<span class="grow"><b>${esc(this.first(x.person))}</b><span class="mute">${esc(tn(x.chores, '{n} chore', '{n} chores'))}</span></span><strong>${this.amt(x.amount)}</strong><button class="btn fill" data-do="pay" data-id="${x.id}">${this.cash && x.amount > 0 ? h(this.phone ? 'Paid' : 'Mark as paid') : h('Got it')}</button></div>`).join('')}</div>`, `<strong>${this.amt(rows.reduce((a, x) => a + x.amount, 0))}</strong>`); }).join('') : ''}
       ${this.sec(h('This month'), `<div class="list">${ranked.map((p) => { const x = this.person(p), all = x.left + x.done_today; return `<button class="row" data-key="${p}" ${this.free ? `data-do="go" data-path="${this.to('today', p)}"` : 'data-do=""'}>${this.av(p, 56, all ? x.done_today / all : 0)}<span class="grow" style="display:grid;gap:6px"><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>${esc(this.first(p))}</b>${x.streak > 1 ? `<span style="display:inline-flex;align-items:center;gap:2px;color:var(--acc)">${icon('mdi:fire', 'flame')}${x.streak}</span>` : ''}${x.away ? `<span class="mute">${h('Away')}</span>` : ''}</span>${race ? wave(x.month_chores / top) : ''}</span><span class="right" style="min-width:64px"><b style="font-size:22px">${x.month_chores}</b><span class="mute small">${x.month_chores === 1 ? h('chore') : h('chores')}</span></span></button>`; }).join('')}</div>`)}`;
@@ -1612,7 +1636,7 @@ nav .n{flex:none}
       <div class="f"><span>${h('What time of day?')}</span><div class="chips">${SLOTS.map(([n, a, b, i], k) => this.chip('slot', k, icon(i) + h(n), !s.own && s.time_from === a && s.time_to === b, 'slot')).join('')}${this.chip('slot', 'own', icon('mdi:clock-edit-outline') + h('Choose times'), s.own, 'ownSlot')}</div></div>
       ${s.time_from || s.time_to || s.own ? `<div class="two">${this.field('time_from', h('From'), 'type="time" data-live="1"')}${this.field('time_to', h('Before'), 'type="time" data-live="1"')}</div>` : ''}
       <label class="f"><span>${h('Note')}</span><textarea class="in" data-bind="note" maxlength="500" placeholder="${h('Anything they should know')}">${esc(s.note)}</textarea></label>
-      ${this.sw('approve', h('A parent approves it before it’s paid'))}`,
+      ${this.d.settings.approval ? this.sw('approve', h('A parent approves it before it’s paid')) : ''}`,
       this.foot('saveChore', s.id ? h('Save changes') : h('Add chore'), s.id ? this.sure(s, 'dropChore') : '')];
   }
   do_one(x) { this._sheet[x.k] = [x.v]; this.draw(); }
@@ -1641,8 +1665,8 @@ nav .n{flex:none}
   async do_bought() { const r = this.d.rewards.find((y) => y.id === this._sheet.id); await this.keep('redeem', { person: this._sheet.person, reward: this._sheet.id }, t('It’s yours! A parent will hand it over')); if (!this._sheet && r) this.cheer(r.title, icon(r.icon)); }
   do_give(x) { this.run('give', { id: x.id }, t('Marked as given')); }
 
-  do_editPerson(x) { const p = this.person(x.p); this.open({ type: 'person', person: x.p, role: p.role, theme: p.theme, notify: p.notify, away: p.away, trusted: p.trusted, allowance: p.allowance ? String(p.allowance) : '', parents: [...p.parents] }); }
-  do_addPerson() { this.open({ type: 'person', person: '', role: 'member', theme: 'kids', notify: '', away: false, trusted: false, allowance: '', parents: [] }); }
+  do_editPerson(x) { const p = this.person(x.p); this.open({ type: 'person', person: x.p, role: p.role, theme: p.theme, notify: p.notify, away: p.away, ok: !p.trusted, may: p.may_ask, allowance: p.allowance ? String(p.allowance) : '', parents: [...p.parents] }); }
+  do_addPerson() { this.open({ type: 'person', person: '', role: 'member', theme: 'kids', notify: '', away: false, ok: true, may: true, allowance: '', parents: [] }); }
   sheetPerson(s) {
     const known = this.person(s.person), rest = Object.keys(this._hass.states).filter((e) => e.startsWith('person.') && !this.person(e)), parents = this.earners.filter((p) => this.person(p).role === 'parent');
     if (!known && !rest.length) return [t('Add a person'), `<p>${h('Everyone from Home Assistant is already here. New people are added in Home Assistant, under Settings, People.')}</p>`, `<button class="btn bare" data-do="close">${h('Close')}</button>`];
@@ -1651,11 +1675,11 @@ nav .n{flex:none}
       <div class="f"><span>${h('Role')}</span><div class="chips">${Object.entries(ROLES).map(([k, n]) => this.chip('role', k, h(n), s.role === k)).join('')}</div></div>
       <div class="f"><span>${h('Look')}</span><div class="chips">${Object.entries(THEMES).map(([k, n]) => this.chip('theme', k, h(n), groupOf(s.theme) === k)).join('')}</div>${this.lookTiles(s.theme, 'set')(groupOf(s.theme))}</div>
       ${s.role === 'member' && parents.length > 1 ? `<div class="f"><span>${h('Who approves and pays? Nobody chosen means every parent')}</span><div class="chips">${parents.map((p) => this.chip('parents', p, this.av(p, 32) + esc(this.first(p)), s.parents.includes(p), 'pick')).join('')}</div></div>` : ''}
-      ${s.role !== 'tablet' ? `<label class="f"><span>${h('Send notifications to')}</span><select class="in" data-bind="notify"><option value="">${h('No notifications')}</option>${[...new Set([...(this.d.notify || []), ...(s.notify ? [s.notify] : [])])].map((n) => `<option value="${esc(n)}"${n === s.notify ? ' selected' : ''}>${esc(n.replace('mobile_app_', '').replace(/_/g, ' '))}</option>`).join('')}</select></label>${s.notify && known ? `<div><button class="btn" data-do="ping">${icon('mdi:bell-ring-outline')}${s.pinged ? h('Sent. Did it arrive?') : h('Send a test')}</button></div>` : ''}${s.role === 'parent' && !this.d.settings.parent_bank ? '' : this.field('allowance', h('Fixed pocket money each month, in {unit}', { unit: this.called(this.unit) }), 'type="number" min="0" step="any" inputmode="decimal"')}${s.role === 'member' ? this.sw('trusted', h('Trusted: chores count without approval')) : ''}${this.sw('away', h('Away: no new chores, and the streak is safe'))}` : ''}`,
+      ${s.role !== 'tablet' ? `<label class="f"><span>${h('Send notifications to')}</span><select class="in" data-bind="notify"><option value="">${h('No notifications')}</option>${[...new Set([...(this.d.notify || []), ...(s.notify ? [s.notify] : [])])].map((n) => `<option value="${esc(n)}"${n === s.notify ? ' selected' : ''}>${esc(n.replace('mobile_app_', '').replace(/_/g, ' '))}</option>`).join('')}</select></label>${s.notify && known ? `<div><button class="btn" data-do="ping">${icon('mdi:bell-ring-outline')}${s.pinged ? h('Sent. Did it arrive?') : h('Send a test')}</button></div>` : ''}${s.role === 'parent' && !this.d.settings.parent_bank ? '' : this.field('allowance', h('Fixed pocket money each month, in {unit}', { unit: this.called(this.unit) }), 'type="number" min="0" step="any" inputmode="decimal"')}${s.role === 'member' && this.d.settings.approval ? this.sw('ok', h('A parent approves their chores')) : ''}${s.role === 'member' && this.d.settings.ask_payout && this.cash ? this.sw('may', h('Can ask to be paid before the month ends')) : ''}${this.sw('away', h('Away: no new chores, and the streak is safe'))}` : ''}`,
       `${known ? `<button class="btn danger" data-do="${s.sure ? 'dropPerson' : 'ask'}">${s.sure ? h('Remove, and empty the bank') : h('Remove')}</button>` : ''}<button class="btn bare" data-do="close">${h('Cancel')}</button><button class="btn fill" data-do="savePerson"${s.person ? '' : ' disabled'}>${h('Save changes')}</button>`];
   }
   async do_ping() { const s = this._sheet; if (await this.run('test_notify', { person: s.person, notify: s.notify })) { s.pinged = true; this.draw(); } }
-  do_savePerson() { const { person, role, theme, notify, away, trusted, allowance, parents } = this._sheet; this.keep('save_person', { person, role, theme, notify, away, trusted, allowance: Number(allowance) || 0, parents }, t('Changes saved')); }
+  do_savePerson() { const { person, role, theme, notify, away, ok, may, allowance, parents } = this._sheet; this.keep('save_person', { person, role, theme, notify, away, trusted: !ok, may_ask: may, allowance: Number(allowance) || 0, parents }, t('Changes saved')); }
   do_dropPerson() { this.keep('remove_person', { person: this._sheet.person }, t('Removed')); }
 
   do_looks(x) { this.open({ type: 'looks', person: x.p }); }
@@ -1677,6 +1701,17 @@ nav .n{flex:none}
   do_bonus(x) { this.open({ type: 'bonus', person: x.p, sign: 'add', amount: '', text: '' }); }
   sheetBonus(s) { const add = s.sign === 'add'; return [t('{whose} bank', { whose: of(this.first(s.person)) }), `<div class="chips">${this.chip('sign', 'add', h('Put in'), add)}${this.chip('sign', 'take', h('Take out'), !add)}</div>${this.field('amount', h('Amount in {unit}', { unit: this.called(this.unit) }), 'type="number" min="0" step="any" inputmode="decimal"')}${this.field('text', h('What for?'), `maxlength="120" placeholder="${add ? h('Extra help with dinner') : h('Lost library book')}"`)}`, this.foot('saveBonus', add ? h('Put in') : h('Take out'))]; }
   do_saveBonus() { const s = this._sheet, n = Number(s.amount) || 0, add = s.sign === 'add'; this.keep('adjust', { person: s.person, amount: add ? n : -n, text: s.text }, t(add ? '{value} put in' : '{value} taken out', { value: this.say(n) })); }
+  // ── being paid before the month ends ───────────────────────────────────
+  wishes(p) { return this.d.requests.filter((x) => (!p || x.person === p) && this.person(x.person)); }
+  mayAsk(p) { return !this.me.manage && p === this.me.person && this.cash && this.d.settings.ask_payout && this.person(p).may_ask && !this.wishes(p).length; }
+  wish(x, kind) {
+    return `<div class="${kind} pay" data-key="${x.id}">${this.av(x.person, 44)}<span class="grow"><b>${esc(this.first(x.person))}</b>${kind === 'box' ? `<span class="mute">${h('would like to be paid')}</span>` : ''}</span><strong>${this.amt(x.amount)}</strong><span class="both"><button class="btn bare" data-do="answer" data-id="${x.id}">${h('Not now')}</button><button class="btn fill" data-do="answer" data-id="${x.id}" data-v="1">${h('Paid')}</button></span></div>`;
+  }
+  do_wish(x) { this.open({ type: 'wish', person: x.p, amount: String(this.person(x.p).balance) }); }
+  sheetWish(s) { const have = this.person(s.person).balance; return [t('Ask to be paid'), `<p>${h('You have {value}. A parent gets your request, and gives you the money if they say yes.', { value: this.say(have) })}</p>${this.field('amount', h('Amount in {unit}', { unit: this.called(this.unit) }), `type="number" min="0" max="${have}" step="any" inputmode="decimal"`)}`, this.foot('saveWish', h('Ask'))]; }
+  do_saveWish() { const s = this._sheet, n = Number(s.amount) || 0; if (n <= 0) { s.error = t('Write how much you would like'); return this.draw(); } this.keep('ask_payout', { person: s.person, amount: n }, t('You’ve asked for {value}', { value: this.say(n) })); }
+  do_unask(x) { this.run('cancel_payout', { person: x.p }, t('Request taken back')); }
+  do_answer(x) { const y = this.d.requests.find((r) => r.id === x.id); if (y) this.run('answer_payout', { id: y.id, paid: !!x.v }, x.v ? t('{value} paid out', { value: this.say(y.amount) }) : t('{name} has been told', { name: this.first(y.person) })); }
   do_payout(x) { this.open({ type: 'payout', person: x.p, amount: String(this.person(x.p).balance) }); }
   sheetPayout(s) { const name = this.first(s.person); return [t('Pay out to {name}', { name }), `<p>${h('Give {name} the money, then write down how much here.', { name })}</p>${this.field('amount', h('Amount in {unit}', { unit: this.called(this.unit) }), 'type="number" min="0" step="any" inputmode="decimal"')}`, this.foot('savePayout', h('Paid out'))]; }
   do_savePayout() { const s = this._sheet, n = Number(s.amount) || 0; this.keep('pay_out', { person: s.person, amount: n }, t('{value} paid out', { value: this.say(n) })); }
@@ -1688,9 +1723,11 @@ nav .n{flex:none}
 
   // every setting, in groups; only parents get here, and Home Assistant refuses anyone else
   sets() {
-    const s = this.d.settings, on = (...keys) => keys.filter((k) => s[k]).length;
+    const s = this.d.settings, kids = this.earners.filter((p) => this.person(p).role === 'member'), on = (...keys) => keys.filter((k) => s[k]).length;
     return {
-      money: { icon: 'mdi:cash-multiple', name: t('Money or coins'), about: t('Everything is paid in {unit}', { unit: this.called(s.unit) }), keys: ['unit', 'money', 'coins', 'value', 'approve', 'parent_bank'] },
+      money: { icon: 'mdi:cash-multiple', name: t('Money or coins'), about: t('Everything is paid in {unit}', { unit: this.called(s.unit) }), keys: ['unit', 'money', 'coins', 'value', 'parent_bank'] },
+      approval: { icon: 'mdi:check-decagram-outline', name: t('Approval'), about: !s.approval ? t('Chores count right away') : kids.some((p) => this.person(p).trusted) ? t('A parent approves for {names}', { names: listed(kids.filter((p) => !this.person(p).trusted).map((p) => this.first(p))) || t('Nobody') }) : t('A parent approves for everyone'), keys: ['approval', 'approve'], each: 'ok' },
+      ...(this.cash && { payout: { icon: 'mdi:hand-coin-outline', name: t('Being paid early'), about: s.ask_payout ? t('Children can ask before the month ends') : t('Only at the end of the month'), keys: ['ask_payout'], each: 'may' } }),
       privacy: { icon: 'mdi:shield-lock-outline', name: t('Who can see what'), about: s.bank_private ? t('Banks are private') : t('Everyone sees every bank'), keys: ['bank_private', 'bank_sensors', 'family'] },
       children: { icon: 'mdi:account-child-outline', name: t('What children can do'), about: t('{n} of {all} are on', { n: on('looks', 'claim', 'undo', 'early', 'goals', 'shop'), all: 6 }), keys: ['looks', 'undo', 'early', 'goals', 'shop', 'claim', 'claim_max', 'open_max'] },
       time: { icon: 'mdi:clock-outline', name: t('Time and late chores'), about: { full: t('Late chores pay in full'), half: t('Late chores pay half'), none: t('Late chores pay nothing') }[s.late], keys: ['late', 'carry', 'warn', 'reminder'] },
@@ -1700,15 +1737,21 @@ nav .n{flex:none}
   }
   do_settings(x) {
     const s = this.d.settings, now = Object.fromEntries(this.sets()[x.v].keys.map((k) => [k, typeof s[k] === 'number' ? (s[k] ? String(s[k]) : '') : s[k]]));
-    this.open({ type: 'settings', group: x.v, rate: '', ...now, ...(x.v === 'money' && { coins: this.called('coins') }) });
+    this.open({ type: 'settings', group: x.v, rate: '', ...now, ...(x.v === 'money' && { coins: this.called('coins') }), ...this.eachOf(this.sets()[x.v].each) });
   }
+  // the switches for each child: ok = a parent approves, may = can ask to be paid
+  eachOf(kind) { return kind ? Object.fromEntries(this.earners.filter((p) => this.person(p).role === 'member').map((p) => [kind + p, kind === 'ok' ? !this.person(p).trusted : this.person(p).may_ask])) : {}; }
   sheetSettings(s) {
     const many = 'type="number" min="0" max="99" step="1" inputmode="numeric"', pick = (k, label, list) => `<div class="f"><span>${label}</span><div class="chips">${list.map(([v, n]) => this.chip(k, v, esc(n), String(s[k] || (k === 'warn' ? '0' : '')) === String(v))).join('')}</div></div>`;
+    const kids = this.earners.filter((p) => this.person(p).role === 'member'), each = (label) => (kids.length ? `<h3>${label}</h3>${kids.map((p) => this.sw(this.sets()[s.group].each + p, `<span class="kid">${this.av(p, 36)}${esc(this.first(p))}</span>`)).join('')}` : '');
     const body = {
       money: () => `<div class="f"><span>${h('What does the family use?')}</span><div class="chips">${[['money', t('Money')], ['coins', t('Coins')]].map(([u, n]) => this.chip('unit', u, `<span class="amt ${u}"><i></i></span>${esc(n)}`, s.unit === u)).join('')}</div></div>
         <div class="two">${s.unit === 'money' ? this.field('money', h('Currency'), 'maxlength="12"') : this.field('coins', h('What are the coins called?'), 'maxlength="24"')}${s.unit === this.unit ? this.field('value', h('A new chore is worth'), 'type="number" min="0" step="any" inputmode="decimal"') : this.field('rate', h('What is one coin worth in {money}?', { money: s.money }), 'type="number" min="0" step="any" inputmode="decimal"')}</div>
         ${s.unit === this.unit ? '' : `<p class="mute">${h('Banks, chores, goals and rewards are all changed over, so everyone keeps what they have.')}</p>`}
-        ${this.sw('approve', h('New chores need a parent’s approval'))}${this.sw('parent_bank', h('Parents have a bank too'))}${s.parent_bank ? '' : `<p class="mute">${h('Parents do chores without being paid for them.')}</p>`}`,
+        ${this.sw('parent_bank', h('Parents have a bank too'))}${s.parent_bank ? '' : `<p class="mute">${h('Parents do chores without being paid for them.')}</p>`}`,
+      approval: () => `${this.sw('approval', h('Parents approve what children finish'))}${s.approval ? `${each(h('Whose chores need approval?'))}${this.sw('approve', h('New chores need a parent’s approval'))}
+        <p class="mute">${h('What a parent ticks off is approved right away.')}</p>` : `<p class="mute">${h('Every chore counts as soon as it’s ticked off.')}</p>`}`,
+      payout: () => `${this.sw('ask_payout', h('Children can ask to be paid before the month ends'))}${s.ask_payout ? `${each(h('Who can ask?'))}<p class="mute">${h('A parent gets the request and decides.')}</p>` : ''}`,
       privacy: () => `${this.sw('bank_private', h('A bank can only be seen by the person it belongs to, and the parents'))}
         ${this.sw('family', h('Children can see how the others are doing'))}
         ${this.sw('bank_sensors', h('Make sensors of the balances'))}
@@ -1720,16 +1763,20 @@ nav .n{flex:none}
         ${this.sw('carry', h('Keep repeating chores that weren’t done, until the next time they come up'))}
         ${pick('warn', h('Remind before a time slot ends'), [[0, t('Never')], ...[5, 10, 15, 30, 60].map((n) => [n, t('{n} min', { n })])])}
         ${this.field('reminder', h('Remind everyone about chores left at (empty for never)'), 'type="time"')}`,
-      tell: () => `<h3>${h('To the person')}</h3>${this.sw('tell_new', h('A new chore'))}${this.sw('tell_start', h('A time slot starts'))}${this.sw('tell_answer', h('A chore is approved or sent back'))}${this.sw('tell_bonus', h('A bonus'))}
-        <h3>${h('To the parents')}</h3>${this.sw('tell_waiting', h('A chore to approve, or a reward to hand over'))}${this.sw('tell_month', h('The month is ready to pay'))}
+      tell: () => `<h3>${h('To the person')}</h3>${this.sw('tell_new', h('A new chore'))}${this.sw('tell_start', h('A time slot starts'))}${this.sw('tell_answer', h('A chore is approved or sent back, or an answer about being paid'))}${this.sw('tell_bonus', h('A bonus'))}
+        <h3>${h('To the parents')}</h3>${this.sw('tell_waiting', h('A chore to approve, a reward to hand over, or a wish to be paid'))}${this.sw('tell_month', h('The month is ready to pay'))}
         <p class="mute">${h('Choose which phone each person gets them on under People.')}</p>`,
       fun: () => `${this.sw('levels', h('Levels'))}${this.sw('streaks', h('Days in a row'))}${this.sw('ranking', h('Sort the family by most chores this month'))}${this.sw('cheer', h('Celebrate new levels, goals and an empty list'))}${this.sw('motion', h('Moving backgrounds'))}`,
     }[s.group];
     return [this.sets()[s.group].name, body(), this.foot('saveSettings', h('Save changes'))];
   }
-  do_saveSettings() {
+  async do_saveSettings() {
     const s = this._sheet, old = this.d.settings, turn = s.group === 'money' && s.unit !== old.unit;
     if (turn && !(Number(s.rate) > 0)) { s.error = t('Write what one coin is worth, so everyone keeps what they have'); return this.draw(); }
+    const kind = this.sets()[s.group].each;
+    for (const [k, was] of Object.entries(this.eachOf(kind))) {
+      if (s[k] !== was && !(await this.run('save_person', { person: k.slice(kind.length), ...(kind === 'ok' ? { trusted: !s[k] } : { may_ask: s[k] }) }))) return;
+    }
     this.keep('settings', Object.fromEntries((turn ? [['rate', Number(s.rate)]] : []).concat(this.sets()[s.group].keys.filter((k) => !turn || k !== 'value').map((k) => [k, typeof old[k] === 'number' ? Number(s[k]) || 0 : k === 'reminder' ? s[k].slice(0, 5) : k === 'coins' && [t('coins'), 'coins'].includes(s[k].trim().toLowerCase()) ? 'coins' : s[k]]))), t('Changes saved'));
   }
 }
@@ -1815,8 +1862,9 @@ class ApproveCard extends Card {
   theme() { return this._config.look || this.person(this.me.person)?.theme || 'adult'; }
   draw() { if (this.d) this.toggleAttribute('hidden', !this.me.manage); super.draw(); }
   body() {
-    const list = this.waiting(), due = this.d.statements.filter((x) => !x.paid && x.amount > 0 && this.cash), sum = due.reduce((a, x) => a + x.amount, 0);
+    const list = this.waiting(), asks = this.d.requests.filter((x) => this.person(x.person)), due = this.d.statements.filter((x) => !x.paid && x.amount > 0 && this.cash), sum = due.reduce((a, x) => a + x.amount, 0);
     return `<div class="hd"><h2 class="grow">${list.length ? h('{n} to approve', { n: list.length }) : h('Nothing to approve')}</h2>${list.length > 1 ? `<button class="btn tone" style="min-height:40px" data-do="approveAll">${h('Approve all')}</button>` : ''}</div>${list.length ? this.list(list, { plain: 1, approve: 1, who: 1 }) : ''}
+      ${asks.length ? `<button class="empty clip" style="width:100%;color:inherit" data-do="go" data-path="/skilling/family">${icon('mdi:hand-coin-outline')}<span class="grow">${esc(t('{names} would like to be paid', { names: listed(asks.map((x) => this.first(x.person))) }))}</span></button>` : ''}
       ${due.length ? `<button class="empty clip" style="width:100%;color:inherit" data-do="go" data-path="/skilling/family">${icon('mdi:cash-clock')}<span class="grow">${h('Pocket money is ready to pay')}</span><strong>${this.amt(sum)}</strong></button>` : ''}`;
   }
 }
@@ -1824,14 +1872,14 @@ class ApproveCard extends Card {
 // the whole page as a card: it finds its own way around, so a dashboard in kiosk mode never has to be left
 class AppCard extends Panel {
   // the page adapts to the screen, the card to the room it's given
-  static css = Panel.css.replace(/@media \((m\w+-width:\d+px)\)/g, '@container skilling-app ($1)') + `
-:host{--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sh:var(--app-h);position:relative;margin:0;height:var(--app-h);min-height:min(420px,100dvh);border-radius:var(--ha-card-border-radius,24px);container:skilling-app/inline-size}
+  static css = Panel.css.replace(/@media (?=\(+m\w+-width)/g, '@container skilling-app ') + `
+:host{--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sh:var(--app-h);position:relative;margin:0;height:var(--app-h);min-height:min(420px,100dvh);border-radius:var(--ha-card-border-radius,24px);container:skilling-app/size}
 .app:not(.layer){--safe-area-inset-top:0px;--safe-area-inset-bottom:0px}
 /* the card ends above the phone's own buttons, but a sheet reaches the edge of the screen */
 .app dialog{--safe-area-inset-bottom:var(--sab)}
 main{overscroll-behavior:contain}
 .snack{position:absolute;max-width:calc(100% - 32px);bottom:80px}
-@container skilling-app (min-width:900px){.snack{bottom:28px}}
+@container skilling-app ((min-width:900px) or ((min-width:600px) and (max-height:500px))){.snack{bottom:28px}}
 `;
   static getConfigForm() {
     return {
@@ -1854,8 +1902,8 @@ main{overscroll-behavior:contain}
     // a closed pop-up has no width
     if (!w) return;
     this.settle();
-    if (w === this._w) return;
-    this._w = w;
+    if (w === this._w && this.clientHeight === this._h) return;
+    this._w = w; this._h = this.clientHeight;
     if (was[0] !== this.phone || was[1] !== this.wide) this.draw();
   }
   // the card ends where the screen does, whatever is above it; a pop-up slides in first, so wait until it lies still
@@ -1885,8 +1933,8 @@ main{overscroll-behavior:contain}
     return top;
   }
   disconnectedCallback() { super.disconnectedCallback(); cancelAnimationFrame(this._still); this._still = 0; }
-  get phone() { return (this._w || 400) < 720; }
-  get wide() { return this._w >= 900; }
+  get phone() { return (this._w || 400) < 720 || this._h <= 500; }
+  get wide() { return this._w >= 900 || (this._w >= 600 && this._h <= 500); }
   menu() { return ''; }
   do_go(x) { if (x.path.startsWith('/skilling')) this.route = { path: x.path.slice(9) || '/today' }; else go(x.path); }
 }

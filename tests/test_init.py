@@ -71,7 +71,7 @@ async def test_the_guide_sets_everything_up(hass, hass_admin_user, hass_read_onl
     result, seen = await answer(
         hass, start,
         money={"value": 7}, family={"parents": [ANNA], "children": [EMMA], "screens": [WALL]},
-        person=[{"theme": "nordic"}, {"theme": "arcade", "notify": "mobile_app_emma", "allowance": 50, "trusted": True}],
+        person=[{"theme": "nordic"}, {"theme": "arcade", "notify": "mobile_app_emma", "allowance": 50, "approval": False, "may_ask": False}],
         privacy={"family": False}, children={"claim_max": 2}, time={"late": "half", "warn": "30", "reminder": "17:00:00"}, tell={"tell_new": False}, fun={"levels": False},
     )
     assert result["type"] == "create_entry" and seen == ALL_STEPS
@@ -80,7 +80,7 @@ async def test_the_guide_sets_everything_up(hass, hass_admin_user, hass_read_onl
     book = entry.runtime_data.book
     assert not entry.data  # the answers live in the book, not in two places
     emma, s = book.people[EMMA], book.settings
-    assert (emma["theme"], emma["notify"], emma["allowance"], emma["trusted"]) == ("arcade", "mobile_app_emma", 50, True)
+    assert (emma["theme"], emma["notify"], emma["allowance"], emma["trusted"], emma["may_ask"]) == ("arcade", "mobile_app_emma", 50, True, False)
     assert book.is_parent(ANNA) and book.people[ANNA]["theme"] == "nordic" and book.people[WALL]["role"] == "tablet"
     assert (s["unit"], s["money"], s["value"], s["family"], s["claim_max"], s["late"], s["warn"], s["reminder"], s["tell_new"], s["levels"]) == (
         "money", "kr", 7, False, 2, "half", 30, "17:00", False, False)
@@ -90,7 +90,7 @@ async def test_the_guide_asks_for_every_setting():
     from custom_components.skilling.book import DEFAULT_SETTINGS
     from custom_components.skilling.config_flow import PAGES
 
-    asked = {k for keys in PAGES.values() for k in keys} | {"unit", "money", "coins", "value", "approve", "parent_bank"}
+    asked = {k for keys in PAGES.values() for k in keys} | {"unit", "money", "coins", "value", "approve", "parent_bank", "approval", "ask_payout"}
     assert asked == set(DEFAULT_SETTINGS)
 
 
@@ -402,3 +402,23 @@ async def test_open_pages_learn_the_version(hass, family, entry, hass_ws_client)
     await client.receive_json()
     version = (await client.receive_json())["event"]["version"]
     assert version and hass.data["frontend_panels"]["skilling"].config["_panel_custom"]["module_url"].endswith(f"?v={version}")
+
+
+async def test_children_ask_to_be_paid(hass, family, entry, hass_ws_client, hass_read_only_access_token):
+    child, book = await hass_ws_client(hass, hass_read_only_access_token), entry.runtime_data.book
+    sent = async_mock_service(hass, "notify", "mobile_app_anna")
+    await do(family, "save_person", person=ANNA, notify="mobile_app_anna")
+    await do(family, "adjust", person=EMMA, amount=50)
+    await do(child, "ask_payout", ok=False, person=ANNA, amount=5)
+    await do(child, "ask_payout", person=EMMA, amount=20)
+    await hass.async_block_till_done()
+    assert len(sent) == 1 and "20" in sent[0].data["message"]
+    wish = book.data["requests"][0]["id"]
+    await do(child, "answer_payout", ok=False, id=wish, paid=True)  # only a parent answers
+    await do(family, "answer_payout", id=wish, paid=True)
+    assert book.people[EMMA]["balance"] == 30 and not book.data["requests"]
+    await do(family, "save_person", person=EMMA, may_ask=False)
+    await do(child, "ask_payout", ok=False, person=EMMA, amount=5)
+    await do(family, "save_person", person=EMMA, may_ask=True)
+    await do(family, "settings", ask_payout=False)
+    await do(child, "ask_payout", ok=False, person=EMMA, amount=5)

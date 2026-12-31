@@ -40,7 +40,7 @@ PERSON = {vol.Required("person"): cv.entity_domain("person")}
 TASK = {vol.Required("task"): str}
 
 SWITCHES = (
-    "parent_bank", "bank_private", "bank_sensors", "family", "looks", "claim", "undo", "early", "goals", "shop", "carry",
+    "approval", "ask_payout", "parent_bank", "bank_private", "bank_sensors", "family", "looks", "claim", "undo", "early", "goals", "shop", "carry",
     "tell_new", "tell_start", "tell_waiting", "tell_answer", "tell_bonus", "tell_month",
     "levels", "streaks", "ranking", "cheer", "motion",
 )
@@ -64,6 +64,9 @@ SCHEMAS: dict[str, dict] = {
     "adjust": {**PERSON, vol.Required("amount"): AMOUNT, vol.Optional("text", default=""): TEXT},
     "pay_out": {**PERSON, vol.Required("amount"): VALUE},
     "pay_statement": {vol.Required("id"): str},
+    "ask_payout": {**PERSON, vol.Required("amount"): VALUE},
+    "cancel_payout": PERSON,
+    "answer_payout": {vol.Required("id"): str, vol.Required("paid"): bool},
     "save_reward": {vol.Optional("id"): vol.Any(None, str), vol.Required("title"): TEXT, vol.Required("cost"): VALUE, vol.Optional("icon"): ICON},
     "delete_reward": {vol.Required("id"): str},
     "give": {vol.Required("id"): str},
@@ -76,6 +79,7 @@ SCHEMAS: dict[str, dict] = {
         vol.Optional("parents"): [cv.entity_domain("person")],
         vol.Optional("away"): bool,
         vol.Optional("trusted"): bool,
+        vol.Optional("may_ask"): bool,
         vol.Optional("allowance"): VALUE,
     },
     "remove_person": PERSON,
@@ -96,7 +100,7 @@ SCHEMAS: dict[str, dict] = {
         **{vol.Optional(name): bool for name in SWITCHES},
     },
 }
-OWN = ("complete", "claim", "release", "undo", "redeem", "goal", "theme")
+OWN = ("complete", "claim", "release", "undo", "redeem", "goal", "theme", "ask_payout", "cancel_payout")
 TABLET = ("complete", "claim", "release", "undo")
 VALIDATE = {name: vol.Schema(schema) for name, schema in SCHEMAS.items()}
 
@@ -121,7 +125,7 @@ def allow(manager: Manager, me: dict[str, Any], name: str, data: dict[str, Any])
         raise ChoreError("Only a parent can do that")
     task = manager.book.tasks.get(data.get("task", ""))
     person = data.get("person") or (task or {}).get("person")
-    if name == "undo" and task and task["status"] != PENDING and task["approve"]:
+    if name == "undo" and task and task["status"] != PENDING and manager.book.needs_approval(task):
         raise ChoreError("It's already approved. Ask a parent to undo it")
     if name in SWITCHED and not manager.book.settings[SWITCHED[name]]:
         raise ChoreError("A parent has turned that off")
@@ -179,6 +183,12 @@ def run(manager: Manager, me: dict[str, Any], name: str, raw: dict[str, Any]) ->
         book.adjust(data["person"], data["amount"], data["text"])
     elif name == "pay_out":
         book.pay_out(data["person"], data["amount"])
+    elif name == "ask_payout":
+        book.ask_payout(data["person"], data["amount"])
+    elif name == "cancel_payout":
+        book.cancel_payout(data["person"])
+    elif name == "answer_payout":
+        book.answer_payout(data["id"], data["paid"])
     elif name == "pay_statement":
         book.pay_statement(data["id"])
     elif name == "save_reward":

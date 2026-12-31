@@ -15,12 +15,14 @@
           "money": "Currency",
           "rate": "What was one coin worth?",
           "value": "A new chore is worth",
+          "approval": "Parents approve what children finish",
           "approve": "New chores need a parent's approval"
         },
         "data_description": {
           "money": "Shown next to every amount, like kr or €.",
           "rate": "Everything is changed over at this price, so everyone keeps what they have.",
-          "value": "What the amount starts at when you add a chore."
+          "value": "What the amount starts at when you add a chore.",
+          "approval": "Turn it off, and every chore counts right away. It can also be turned off for each child."
         }
       },
       "coins": {
@@ -30,11 +32,13 @@
           "coins": "What are the coins called?",
           "rate": "What is one coin worth in the old money?",
           "value": "A new chore is worth",
+          "approval": "Parents approve what children finish",
           "approve": "New chores need a parent's approval"
         },
         "data_description": {
           "rate": "Everything is changed over at this price, so everyone keeps what they have.",
-          "value": "What the amount starts at when you add a chore."
+          "value": "What the amount starts at when you add a chore.",
+          "approval": "Turn it off, and every chore counts right away. It can also be turned off for each child."
         }
       },
       "family": {
@@ -44,11 +48,13 @@
           "parents": "Parents",
           "children": "Children",
           "screens": "Shared screens",
-          "parent_bank": "Parents have a bank too"
+          "parent_bank": "Parents have a bank too",
+          "ask_payout": "Children can ask to be paid before the month ends"
         },
         "data_description": {
           "screens": "Like a tablet on the wall. It can tick off chores for anyone.",
-          "parent_bank": "Leave it off, and parents do chores without being paid for them."
+          "parent_bank": "Leave it off, and parents do chores without being paid for them.",
+          "ask_payout": "A parent gets the request and decides. It can be turned off for each child."
         }
       },
       "person": {
@@ -58,8 +64,9 @@
           "theme": "Look",
           "notify": "Send notifications to",
           "allowance": "Fixed pocket money each month, in {unit}",
-          "trusted": "Trusted: chores count without approval",
-          "parents": "Who approves and pays?"
+          "approval": "A parent approves their chores",
+          "parents": "Who approves and pays?",
+          "may_ask": "Can ask to be paid before the month ends"
         },
         "data_description": {
           "theme": "The page shows all looks with a preview, and it can be changed there at any time.",
@@ -115,9 +122,9 @@
         "data": {
           "tell_new": "A new chore",
           "tell_start": "A time slot starts",
-          "tell_answer": "A chore is approved or sent back",
+          "tell_answer": "A chore is approved or sent back, or an answer about being paid",
           "tell_bonus": "A bonus",
-          "tell_waiting": "A chore to approve, or a reward to hand over",
+          "tell_waiting": "A chore to approve, a reward to hand over, or a wish to be paid",
           "tell_month": "The month's totals"
         }
       },

@@ -14,10 +14,10 @@ from .texts import HOLE, fits
 AMOUNT = vol.All(vol.Coerce(float), vol.Range(min=-1_000_000, max=1_000_000))
 VALUE = vol.All(vol.Coerce(float), vol.Range(min=0, max=1_000_000))
 TEXT = vol.All(str, vol.Length(max=120))
-ICON = vol.All(str, vol.Match(r"^[a-z0-9]+:[a-z0-9-]+$"))
+ICON = vol.All(str, vol.Match(r"^[a-z0-9]+:[a-z0-9-]+\Z"))
 ISO_DAY = vol.All(cv.date, lambda d: d.isoformat())
-LANGUAGE = vol.All(str, vol.Match(r"^[a-z]{2,3}$"))
-TIME = vol.Any("", vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))
+LANGUAGE = vol.All(str, vol.Match(r"^[a-z]{2,3}\Z"))
+TIME = vol.Any("", vol.Match(r"^([01]\d|2[0-3]):[0-5]\d\Z"))
 
 CHORE = {
     vol.Optional("id"): vol.Any(None, str),
@@ -207,7 +207,7 @@ def run(manager: Manager, me: dict[str, Any], name: str, raw: dict[str, Any]) ->
     elif name == "setup":
         if not any(p["role"] == "parent" for p in data["people"]):
             raise ChoreError("Choose at least one parent")
-        for entry in data["people"]:
+        for entry in sorted(data["people"], key=lambda p: p["role"] != "parent"):  # there is always a parent
             book.set_person(entry["person"], role=entry["role"], theme=entry["theme"])
     elif name == "words":
         for key, text in data["words"].items():

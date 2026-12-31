@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
 
 from .book import MONEY, OPEN, PENDING, ROLE_TABLET, Book, ChoreError
 from .const import APPROVE_ACTION, DOMAIN, EVENT, PANEL_URL, SIGNAL
@@ -21,6 +23,9 @@ from .texts import DA, month_name, number, tr
 
 _LOGGER = logging.getLogger(__name__)
 SAVE_DELAY = 2
+# the open screens; they outlive a reload of the integration, and then follow the new manager
+SCREENS: HassKey[set[Callable[[Manager], None]]] = HassKey(f"{DOMAIN}_screens")
+SPEECH = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}")
 # which setting turns off the notification about what
 TELL = {"pending": "tell_waiting", "redeemed": "tell_waiting", "approved": "tell_answer", "rejected": "tell_answer",
         "assigned": "tell_new", "payout_asked": "tell_waiting", "payout_declined": "tell_answer", "paid": "tell_answer", "adjusted": "tell_bonus", "statement": "tell_month"}
@@ -38,14 +43,14 @@ def _page_words() -> dict[str, str]:
 
 
 class Manager:
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.version = ""
+    def __init__(self, hass: HomeAssistant, version: str = "") -> None:
+        self.version = version
         self.hass = hass
         self.store: Store[dict[str, Any]] = Store(hass, 1, DOMAIN)
         self.book = Book(None, dt_util.now)
         self.texts: list[str] = []
         self.built_in: dict[str, dict[str, str]] = {}
-        self._listeners: set[Callable[[], None]] = set()
+        self._listeners = hass.data.setdefault(SCREENS, set())
         self._stop: list[CALLBACK_TYPE] = []
 
     async def async_start(self) -> None:
@@ -92,7 +97,7 @@ class Manager:
 
     # ── changes ────────────────────────────────────────────────────────
     @callback
-    def listen(self, listener: Callable[[], None]) -> CALLBACK_TYPE:
+    def listen(self, listener: Callable[[Manager], None]) -> CALLBACK_TYPE:
         self._listeners.add(listener)
         return lambda: self._listeners.discard(listener)
 
@@ -101,7 +106,7 @@ class Manager:
         """Save, tell every open screen, and pass on what happened."""
         self.store.async_delay_save(lambda: self.book.data, SAVE_DELAY)
         for listener in list(self._listeners):
-            listener()
+            listener(self)
         async_dispatcher_send(self.hass, SIGNAL)
         for kind, payload in self.book.take_events():
             self.hass.bus.async_fire(EVENT, {"type": kind, **payload})
@@ -158,7 +163,7 @@ class Manager:
     def speaks(self, user_id: str, language: str) -> None:
         """Remember the language each person uses, so notifications match their screen."""
         settings = self.book.people.get(self.person_of(user_id) or "")
-        if settings and language and settings.get("lang") != language:
+        if settings and SPEECH.fullmatch(language) and settings.get("lang") != language:
             settings["lang"] = language
             self.store.async_delay_save(lambda: self.book.data, SAVE_DELAY)
 

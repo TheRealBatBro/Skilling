@@ -11,7 +11,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from .actions import role_of, run
 from .book import ChoreError
-from .manager import get_manager
+from .manager import Manager, get_manager
 from .texts import base, tr
 
 
@@ -35,7 +35,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
     manager.speaks(connection.user.id, msg["language"])
 
     @callback
-    def send() -> None:
+    def send(manager: Manager) -> None:
         me = role_of(manager, connection.user)
         data = {**manager.book.view(me), "me": me, "version": manager.version}
         if me["manage"]:
@@ -44,7 +44,7 @@ def ws_subscribe(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 
     connection.subscriptions[msg["id"]] = manager.listen(send)
     connection.send_result(msg["id"])
-    send()
+    send(manager)
 
 
 @websocket_api.websocket_command(

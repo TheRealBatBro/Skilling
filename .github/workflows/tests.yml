@@ -7,6 +7,9 @@ on:
   # the release waits for this
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
   tests:
     runs-on: ubuntu-latest

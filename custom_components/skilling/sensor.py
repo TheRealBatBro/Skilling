@@ -12,7 +12,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import SkillingEntry
-from .const import DOMAIN, SIGNAL
+from .const import SIGNAL
 from .manager import Manager
 
 

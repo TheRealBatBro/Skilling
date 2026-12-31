@@ -152,6 +152,8 @@ class Book:
             person.setdefault("trusted", False)
             person.setdefault("may_ask", True)
             person.setdefault("allowance", 0.0)
+        # up to 0.3.1 a reward could be saved with an id made up by the caller
+        self.data["rewards"] = {r["id"]: r for old, r in self.data["rewards"].items() for r in [r if old.isalnum() else {**r, "id": new_id()}]}
         self.now = now
         self.events: list[tuple[str, dict[str, Any]]] = []
 
@@ -208,7 +210,8 @@ class Book:
                     if key in item:
                         item[key] = _round(item[key] * factor)
         self.settings["unit"] = unit
-        self.data["requests"] = []  # coins aren't paid out
+        for person in list(self.people):
+            self.cancel_payout(person)  # coins aren't paid out
 
     def in_use(self) -> bool:
         """Whether anything has a worth yet."""
@@ -331,14 +334,16 @@ class Book:
         if old and old["role"] == ROLE_PARENT and value["role"] != ROLE_PARENT:
             self._keep_a_parent(person)
         self.people[person] = value
+        if not self.has_bank(person):
+            self.cancel_payout(person)
 
     def remove_person(self, person: str) -> None:
         if person not in self.people:
             return
         if self.is_parent(person):
             self._keep_a_parent(person)
+        self.cancel_payout(person)
         del self.people[person]
-        self._drop_request(person)
         for task in list(self.tasks.values()):
             if task["person"] == person and task["status"] in (OPEN, PENDING):
                 if task["open"] and task["status"] == OPEN:
@@ -389,7 +394,7 @@ class Book:
         chore["title"] = chore["title"].strip()
         chore["value"] = _round(chore["value"])
         chore["days"] = sorted(set(chore["days"]))
-        chore["people"] = [p for p in chore["people"] if p in self.earners()]
+        chore["people"] = [p for p in dict.fromkeys(chore["people"]) if p in self.earners()]
         if not chore["title"]:
             raise ChoreError("Give the chore a name")
         if chore["value"] < 0:
@@ -621,10 +626,10 @@ class Book:
         amount = _round(amount)
         account = self.people[person]
         account["balance"] = _round(account["balance"] + amount)
-        for request in self.data["requests"]:
-            if request["person"] == person:  # nobody can be paid more than they have
-                request["amount"] = min(request["amount"], max(0.0, account["balance"]))
-        self.data["requests"] = [r for r in self.data["requests"] if r["amount"] > 0]
+        if request := self._request(person):  # nobody can be paid more than they have
+            request["amount"] = min(request["amount"], max(0.0, account["balance"]))
+            if not request["amount"]:
+                self.cancel_payout(person)
         now = self.now()
         if amount or kind in ("chore", "undo"):
             self.data["ledger"].append(
@@ -697,7 +702,8 @@ class Book:
         cost = _round(value.get("cost") or 0)
         if not title or cost <= 0:
             raise ChoreError("Give the reward a name and a price")
-        reward_id = value.get("id") or new_id()
+        old = self.data["rewards"].get(value.get("id") or "")
+        reward_id = old["id"] if old else new_id()  # an id is ours to give, never the caller's
         self.data["rewards"][reward_id] = {"id": reward_id, "title": title, "cost": cost, "icon": value.get("icon") or "mdi:gift"}
 
     def delete_reward(self, reward_id: str) -> None:
@@ -754,7 +760,7 @@ class Book:
             self.data["statements"].append(statement)
             made.append(statement)
             if statement["amount"] and self.settings["unit"] == MONEY:
-                self._drop_request(person)  # the month is ready to pay, so there's nothing left to ask for
+                self.cancel_payout(person)  # the month is ready to pay, so there's nothing left to ask for
         if made:
             self._emit("statement", month=month, statements=[dict(s) for s in made])
 

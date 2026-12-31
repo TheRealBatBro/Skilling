@@ -89,3 +89,9 @@ def test_looks_match():
     guide = json.loads((HERE / "translations" / "en.json").read_text(encoding="utf-8"))["selector"]["look"]["options"]
     assert {k for k, _ in page} == set(THEMES) == set(guide) == {*scenes, "clean"}
     assert set(Counter(g for _, g in page).values()) == {10}
+
+
+def test_ids_are_escaped():
+    """What ends up in the page's attributes comes from the server or the address bar, so it goes through esc()."""
+    bare = re.findall(r' (?:data-(?:key|id|p|v|k|path)|lang)="[^"$\n]*\$\{(?!esc\()[^}]*\}', JS)
+    assert not bare, bare

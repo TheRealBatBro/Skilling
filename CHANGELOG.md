@@ -2,6 +2,14 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.3.2
+
+- Security: a reward could be saved with an id of the caller's own making, and that id was put into the page as it was. A parent who isn't an administrator could use it to run a script in the browser of anyone who opened the page. Rewards now only get ids that Skilling makes, ids saved before are replaced, and the page escapes every id
+- The dashboard cards no longer reload the dashboard by themselves after an update. They show a notice with a Reload button, and nothing happens until someone selects it. Skilling's own page still loads the new version by itself
+- Dashboard cards keep up when Skilling is reloaded under Devices & services. Before, they stood still until the dashboard was opened again
+- When a wish to be paid falls away, because the month ended, the money was spent or the person left, the parents' notification goes away too
+- A chore saved with the same person twice only gives one chore
+
 ## 0.3.1
 
 - The whole app as a card now fits the screen on a phone held sideways, also in a pop-up

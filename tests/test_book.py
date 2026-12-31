@@ -189,6 +189,9 @@ def test_rewards_and_goal(book):
     reward = next(iter(book.data["rewards"]))
     with pytest.raises(ChoreError, match="20 more"):
         book.redeem(EMMA, reward)
+    book.save_reward({"id": reward, "title": "Movie night", "cost": 20})  # changes the one there is
+    book.save_reward({"id": '"><img src=x onerror=alert(1)>', "title": "Ice cream", "cost": 5})  # never an id from outside
+    assert len(book.data["rewards"]) == 2 and all(k.isalnum() and k == r["id"] for k, r in book.data["rewards"].items())
     book.adjust(EMMA, 30, "")
     book.redeem(EMMA, reward)
     assert book.people[EMMA]["balance"] == 10 and not book.data["claims"][0]["given"]
@@ -474,3 +477,19 @@ def test_asking_to_be_paid(book, clock):
     assert not book.data["requests"]
     with pytest.raises(ChoreError):
         book.ask_payout(EMMA, 10)
+
+
+def test_reward_ids_from_before_are_replaced(book, clock):
+    bad = '"><img src=x onerror=alert(1)>'
+    book.save_reward({"title": "Good", "cost": 5})
+    good = next(iter(book.data["rewards"]))
+    book.data["rewards"][bad] = {"id": bad, "title": "Bad", "cost": 5, "icon": "mdi:gift"}
+    again = Book(book.data, book.now)
+    assert good in again.data["rewards"] and bad not in again.data["rewards"]
+    assert all(k == r["id"] and k.isalnum() for k, r in again.data["rewards"].items())
+    assert {r["title"] for r in again.data["rewards"].values()} == {"Good", "Bad"}
+
+
+def test_the_same_person_twice_is_one_chore(book):
+    add(book, assign="each", people=[EMMA, EMMA, OSCAR])
+    assert len(todo(book)) == 2

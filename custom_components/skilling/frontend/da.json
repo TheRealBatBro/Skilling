@@ -479,5 +479,9 @@
  "Every size of phone": "Alle størrelser telefoner",
  "Small and folding phones, large text, and phones held sideways": "Små og foldbare telefoner, stor tekst og telefoner på tværs",
  "Pop-ups on a phone held sideways": "Pop op-vinduer på en telefon på tværs",
- "The card fits the screen, and large text no longer hides a tab": "Kortet passer til skærmen, og stor tekst skjuler ikke længere en fane"
+ "The card fits the screen, and large text no longer hides a tab": "Kortet passer til skærmen, og stor tekst skjuler ikke længere en fane",
+ "Skilling has been updated": "Skilling er blevet opdateret",
+ "Reload": "Genindlæs",
+ "Dashboards stay put": "Dashboards bliver, hvor de er",
+ "After an update, the cards show a Reload button instead of reloading the dashboard by themselves": "Efter en opdatering viser kortene en Genindlæs-knap i stedet for selv at genindlæse dashboardet"
 }

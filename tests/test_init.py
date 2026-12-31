@@ -225,6 +225,30 @@ async def test_midnight_reminder_and_restart(hass, family, entry, freezer):
     assert entry.runtime_data.book is not book and entry.runtime_data.book.snapshot() == before
 
 
+async def test_open_pages_follow_a_reload(hass, family, entry, hass_ws_client):
+    page = await hass_ws_client(hass)
+    await page.send_json_auto_id({"type": "skilling/subscribe", "language": "da"})
+    assert (await page.receive_json())["success"]
+    first = (await page.receive_json())["event"]
+    assert first["version"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    again = (await page.receive_json())["event"]
+    assert again["version"] == first["version"] and again["people"].keys() == first["people"].keys()
+    entry.runtime_data.book.save_reward({"title": "Movie night", "cost": 5}); entry.runtime_data.changed()
+    while not (seen := (await page.receive_json())["event"])["rewards"]:
+        pass
+    assert seen["rewards"][0]["title"] == "Movie night"
+
+
+async def test_only_a_known_kind_of_language_is_kept(hass, family, entry, hass_ws_client, hass_admin_user):
+    page, book = await hass_ws_client(hass), entry.runtime_data.book
+    for language, kept in (("da", "da"), ("x" * 100_000, "da"), ('"><img>', "da"), ("zh-Hans", "zh-Hans")):
+        await page.send_json_auto_id({"type": "skilling/subscribe", "language": language})
+        while (await page.receive_json())["type"] != "result":
+            pass
+        assert book.people[ANNA]["lang"] == kept
+
+
 async def test_leaving_removes_sensors(hass, family, entry):
     await hass.async_block_till_done()
     assert hass.states.get("sensor.skilling_emma_bank")
@@ -430,3 +454,33 @@ async def test_children_ask_to_be_paid(hass, family, entry, hass_ws_client, hass
     await do(family, "save_person", person=EMMA, may_ask=True)
     await do(family, "settings", ask_payout=False)
     await do(child, "ask_payout", ok=False, person=EMMA, amount=5)
+
+
+async def test_a_child_is_refused_everything_that_is_for_parents(hass, family, entry, hass_ws_client, hass_read_only_access_token):
+    from custom_components.skilling.actions import OWN, SCHEMAS, allow
+    from custom_components.skilling.book import ChoreError
+    assert set(OWN) == {"complete", "claim", "release", "undo", "redeem", "goal", "theme", "ask_payout", "cancel_payout"}
+    for role, person in (("member", EMMA), ("tablet", EMMA), (None, None)):
+        me = {"person": person, "role": role, "manage": False, "admin": False}
+        for name in set(SCHEMAS) - set(OWN):
+            with pytest.raises(ChoreError, match="Only a parent"):
+                allow(entry.runtime_data, me, name, {})
+        for name in ("redeem", "goal", "theme", "ask_payout", "cancel_payout"):  # and nobody does these for someone else
+            with pytest.raises(ChoreError):
+                allow(entry.runtime_data, me, name, {"person": ANNA})
+    child = await hass_ws_client(hass, hass_read_only_access_token)
+    await do(child, "save_reward", ok=False, title="Free ice cream", cost=1)
+    assert not entry.runtime_data.book.data["rewards"]
+
+
+async def test_a_wish_that_falls_away_leaves_no_notification(hass, family, entry, hass_ws_client, hass_read_only_access_token):
+    child = await hass_ws_client(hass, hass_read_only_access_token)
+    sent = async_mock_service(hass, "notify", "mobile_app_anna")
+    await do(family, "save_person", person=ANNA, notify="mobile_app_anna")
+    await do(family, "adjust", person=EMMA, amount=20)
+    await do(child, "ask_payout", person=EMMA, amount=20)
+    await do(family, "adjust", person=EMMA, amount=-20)
+    await hass.async_block_till_done()
+    assert not entry.runtime_data.book.data["requests"]
+    assert [m.data["message"] == "clear_notification" for m in sent] == [False, True]
+    assert sent[0].data["data"]["tag"] == sent[1].data["data"]["tag"]

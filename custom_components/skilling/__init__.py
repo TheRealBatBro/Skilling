@@ -39,7 +39,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SkillingEntry) -> bool:
-    manager = Manager(hass)
+    # open pages compare this with their own version, and say so when it's another one
+    manager = Manager(hass, await hass.async_add_executor_job(_version))
     await manager.async_start()
     if answers := entry.data.get("answers"):
         # from the setup guide; saved before it is forgotten here, so a power cut loses nothing
@@ -47,8 +48,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: SkillingEntry) -> bool:
         await manager.async_save_now()
         hass.config_entries.async_update_entry(entry, data={})
     entry.runtime_data = manager
-    # open pages compare this with their own version, and renew themselves when it's another one
-    manager.version = await hass.async_add_executor_job(_version)
     entry.async_on_unload(manager.stop)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

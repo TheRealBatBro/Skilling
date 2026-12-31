@@ -1190,6 +1190,7 @@ class Base extends HTMLElement {
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
 // What each version added, newest first. Every version needs a line of its own here; a test checks it.
 const ADDED = [
+  ['0.2.2', 'mdi:gesture-tap-button', 'Buttons in reach', 'With the whole app in a pop-up on a phone, buttons, messages and the menu stay on the screen'],
   ['0.2.1', 'mdi:view-dashboard-outline', 'Scenery that fits its card', 'With the whole app on a dashboard, what floats up in the background keeps to the card'],
   ['0.2.0', 'mdi:check-decagram-outline', 'The first finished version', 'New betas are now only offered to those who ask for them'],
   ['0.2.0b7', 'mdi:view-dashboard-outline', 'The whole app on a dashboard', 'A new card holds every page, for a pop-up or a screen on the wall'],
@@ -1824,8 +1825,10 @@ class ApproveCard extends Card {
 class AppCard extends Panel {
   // the page adapts to the screen, the card to the room it's given
   static css = Panel.css.replace(/@media \((m\w+-width:\d+px)\)/g, '@container skilling-app ($1)') + `
-:host{--sh:var(--app-h);position:relative;margin:0;height:var(--app-h);min-height:min(420px,100dvh);border-radius:var(--ha-card-border-radius,24px);container:skilling-app/inline-size}
+:host{--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sh:var(--app-h);position:relative;margin:0;height:var(--app-h);min-height:min(420px,100dvh);border-radius:var(--ha-card-border-radius,24px);container:skilling-app/inline-size}
 .app:not(.layer){--safe-area-inset-top:0px;--safe-area-inset-bottom:0px}
+/* the card ends above the phone's own buttons, but a sheet reaches the edge of the screen */
+.app dialog{--safe-area-inset-bottom:var(--sab)}
 main{overscroll-behavior:contain}
 .snack{position:absolute;max-width:calc(100% - 32px);bottom:80px}
 @container skilling-app (min-width:900px){.snack{bottom:28px}}
@@ -1839,7 +1842,7 @@ main{overscroll-behavior:contain}
   static getStubConfig() { return {}; }
   setConfig(c) {
     this._config = c || {};
-    this.style.setProperty('--app-h', /^[\w.%()+\-*/, ]+$/.test(c?.height || '') ? c.height : 'calc(100dvh - 120px)');
+    this.style.setProperty('--app-h', /^[\w.%()+\-*/, ]+$/.test(c?.height || '') ? c.height : 'calc(100dvh - var(--app-top,120px) - var(--sab))');
     this._path = '/' + (VIEWS[c?.page] ? c.page : 'today');
     this.draw();
   }
@@ -1849,10 +1852,39 @@ main{overscroll-behavior:contain}
   fit() {
     const w = this.clientWidth, was = [this.phone, this.wide];
     // a closed pop-up has no width
-    if (!w || w === this._w) return;
+    if (!w) return;
+    this.settle();
+    if (w === this._w) return;
     this._w = w;
     if (was[0] !== this.phone || was[1] !== this.wide) this.draw();
   }
+  // the card ends where the screen does, whatever is above it; a pop-up slides in first, so wait until it lies still
+  settle() {
+    if (this._config?.height || this._still) return;
+    let n = 0, same = 0, last;
+    const look = () => {
+      const top = this.isConnected && this.clientWidth ? Math.round(this.above()) : null;
+      same = top === last ? same + 1 : 0; last = top;
+      if (top !== null && ++n < 240 && (n < 24 || same < 6)) { this._still = requestAnimationFrame(look); return; }
+      this._still = 0;
+      if (top === null) return;
+      // far down a long dashboard it can't end with the screen, so it's just a good height
+      if (top < 0 || top > innerHeight * 0.45) this.style.removeProperty('--app-top');
+      else this.style.setProperty('--app-top', `${top + 8}px`);
+    };
+    this._still = requestAnimationFrame(look);
+  }
+  // how far down the screen the card starts when nothing is scrolled
+  above() {
+    let top = this.getBoundingClientRect().top;
+    for (let e = this.assignedSlot || this.parentNode; e; e = e.assignedSlot || e.parentNode || e.host) {
+      if (e.nodeType !== 1) continue;
+      top += e.scrollTop;
+      if (getComputedStyle(e).position === 'fixed') break;
+    }
+    return top;
+  }
+  disconnectedCallback() { super.disconnectedCallback(); cancelAnimationFrame(this._still); this._still = 0; }
   get phone() { return (this._w || 400) < 720; }
   get wide() { return this._w >= 900; }
   menu() { return ''; }

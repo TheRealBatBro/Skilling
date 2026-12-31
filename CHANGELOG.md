@@ -2,6 +2,11 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.2.2
+
+- In the card with the whole app, buttons at the bottom of a sheet, such as Done and Save, are no longer behind the phone's own buttons
+- The card fits the room there is in a pop-up, so its menu and messages, such as the one with Undo, are always on the screen
+
 ## 0.2.1
 
 - In the card with the whole app, what floats up in the scenery keeps to the height of the card

@@ -438,5 +438,7 @@
  "Skilling: the whole app": "Skilling: hele appen",
  "Every page in one card, for a pop-up or a screen on the wall": "Alle sider i ét kort, til et pop op-vindue eller en skærm på væggen",
  "Start page": "Startside",
- "Height, such as 600px (empty: fills a pop-up)": "Højde, for eksempel 600px (tom: fylder et pop op-vindue)"
+ "Height, such as 600px (empty: fills a pop-up)": "Højde, for eksempel 600px (tom: fylder et pop op-vindue)",
+ "Buttons in reach": "Knapper inden for rækkevidde",
+ "With the whole app in a pop-up on a phone, buttons, messages and the menu stay on the screen": "Med hele appen i en pop-up på en telefon bliver knapper, beskeder og menuen på skærmen"
 }

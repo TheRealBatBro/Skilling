@@ -2,6 +2,12 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.3.1
+
+- The whole app as a card now fits the screen on a phone held sideways, also in a pop-up
+- With large text, the tabs on Manage become two rows, so none of them is hidden
+- The longest names of looks are no longer cut on the narrowest phones
+
 ## 0.3.0
 
 - Children can ask to be paid before the month ends, from their bank. The parents get a notification and answer under Family or in the child's bank: Paid, or Not now. Turn it off for everyone or for one child in Manage, Settings, Being paid early

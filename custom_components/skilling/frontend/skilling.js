@@ -628,7 +628,7 @@ textarea.in{resize:vertical;min-height:76px}
 .lookb{display:flex;align-items:flex-end;min-height:148px;padding:10px;background:var(--bg);color:var(--ink);font-family:var(--font);font-weight:650;border-radius:22px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent);overflow:hidden;container-type:inline-size;transition:transform .35s var(--spring);content-visibility:auto;contain-intrinsic-size:auto 148px}
 .lookb:active{transform:scale(.96)}
 .lookb .sky{--sh:440px;inset:0 auto auto 0;width:250%;height:250%;transform:scale(.4);transform-origin:0 0}
-.lookb>span:not(.rip){display:flex;align-items:center;gap:6px;max-width:100%;padding:6px 10px;border-radius:12px;background:var(--surf);line-height:1.15;font-size:14px}
+.lookb>span:not(.rip){display:flex;align-items:center;gap:6px;max-width:100%;padding:6px min(10px,7cqi);border-radius:12px;background:var(--surf);line-height:1.15;font-size:clamp(11px,12cqi,14px);overflow-wrap:anywhere}
 .lookb>i{position:absolute;right:10px;top:10px;width:18px;height:18px;border-radius:50%;background:var(--pri);box-shadow:-13px 0 0 -1px var(--pc),-24px 0 0 -2px var(--acc);z-index:1}
 .lookb[aria-pressed=true]:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 4px var(--pri);z-index:2}
 
@@ -1192,6 +1192,7 @@ class Base extends HTMLElement {
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
 // What each version added, newest first. Every version needs a line of its own here; a test checks it.
 const ADDED = [
+  ['0.3.1', 'mdi:phone-rotate-landscape', 'Pop-ups on a phone held sideways', 'The card fits the screen, and large text no longer hides a tab'],
   ['0.3.0', 'mdi:hand-coin-outline', 'Ask to be paid', 'Children can ask for their money before the month ends, and a parent says yes or no'],
   ['0.3.0', 'mdi:check-decagram-outline', 'Approval, child by child', 'Choose under Settings whose chores a parent approves, or turn it off for everyone'],
   ['0.3.0', 'mdi:cellphone', 'Every size of phone', 'Small and folding phones, large text, and phones held sideways'],
@@ -1264,8 +1265,8 @@ nav em{position:absolute;right:8px;top:-3px;min-width:20px;height:20px;padding:0
 .both{display:flex;gap:4px}.kid{display:flex;align-items:center;gap:12px;font-weight:600}
 .pay{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}.pay .grow{min-width:140px}
 /* tabs, and parts that fold on a phone */
-.tabs{display:flex;gap:4px;padding:4px;border-radius:26px;background:var(--surf);overflow-x:auto;scrollbar-width:none}
-.tabs button{flex:1 0 auto;min-height:44px;padding:0 min(10px,1.9cqi);border-radius:22px;font-weight:600;font-size:clamp(11.5px,3.75cqi,14px);color:var(--mute);transition:background .25s,border-radius .35s var(--spring)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:26px;background:var(--surf)}.tabs span{display:flex;gap:4px;flex:1 0 auto;max-width:100%}
+.tabs button{flex:1 0 auto;text-align:center;min-height:44px;padding:0 min(10px,1.9cqi);border-radius:22px;font-weight:600;font-size:clamp(11.5px,3.75cqi,14px);color:var(--mute);transition:background .25s,border-radius .35s var(--spring)}
 .tabs button[aria-pressed=true]{background:var(--pri);color:var(--on-pri)}
 .clean .tabs,.clean .tabs button{border-radius:4px}
 .fold{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:0 4px;text-align:left}
@@ -1329,7 +1330,7 @@ nav .n{flex:none}
 }
 @media ((min-width:600px) and (max-height:500px)){
 .app{grid-template-columns:76px minmax(0,1fr)}main{padding:0 16px 20px}
-nav{gap:2px;padding:6px 0;justify-content:center;overflow-y:auto;scrollbar-width:none}nav .n{gap:0;font-size:12px}nav .n span{width:52px;height:30px}
+nav{gap:2px;padding:6px 0;justify-content:safe center;overflow-y:auto;scrollbar-width:none}nav .n{gap:0;font-size:12px}nav .n span{width:52px;height:30px}
 .fab{width:52px;height:44px;border-radius:16px;margin-bottom:6px}
 .top{min-height:52px}.tabs{top:4px}
 .vault{grid-template-columns:minmax(0,1fr) 96px;gap:10px 14px}.clean .vault,.clean .hero{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr) 88px}
@@ -1532,7 +1533,7 @@ nav{gap:2px;padding:6px 0;justify-content:center;overflow-y:auto;scrollbar-width
     };
     if (this.phone) {
       const tabs = { chores: h('Chores'), people: h('People'), rewards: h('Rewards'), settings: h('Settings') }, on = this._tab || 'chores';
-      return `${this.top('', 0, h('Manage'))}${this.news()}<div class="tabs">${Object.entries(tabs).map(([k, n]) => `<button data-do="tab" data-v="${k}" aria-pressed="${k === on}">${n}</button>`).join('')}</div>${part[on]()}${on === 'settings' ? part.languages() : ''}`;
+      return `${this.top('', 0, h('Manage'))}${this.news()}<div class="tabs">${[0, 2].map((i) => `<span>${Object.entries(tabs).slice(i, i + 2).map(([k, n]) => `<button data-do="tab" data-v="${k}" aria-pressed="${k === on}">${n}</button>`).join('')}</span>`).join('')}</div>${part[on]()}${on === 'settings' ? part.languages() : ''}`;
     }
     return `${this.top('', 0, h('Manage'))}${this.news()}<div class="cols split">${part.chores()}<div class="cols">${part.people()}${part.rewards()}${part.languages()}${part.settings()}</div></div>`;
   }
@@ -1873,12 +1874,18 @@ class ApproveCard extends Card {
 class AppCard extends Panel {
   // the page adapts to the screen, the card to the room it's given
   static css = Panel.css.replace(/@media (?=\(+m\w+-width)/g, '@container skilling-app ') + `
-:host{--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sh:var(--app-h);position:relative;margin:0;height:var(--app-h);min-height:min(420px,100dvh);border-radius:var(--ha-card-border-radius,24px);container:skilling-app/size}
+:host{--sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px));--sh:var(--app-h);position:relative;margin:0;height:var(--app-h);min-height:var(--app-min,min(420px,100dvh));border-radius:var(--ha-card-border-radius,24px);container:skilling-app/size}
 .app:not(.layer){--safe-area-inset-top:0px;--safe-area-inset-bottom:0px}
 /* the card ends above the phone's own buttons, but a sheet reaches the edge of the screen */
 .app dialog{--safe-area-inset-bottom:var(--sab)}
 main{overscroll-behavior:contain}
 .snack{position:absolute;max-width:calc(100% - 32px);bottom:80px}
+/* a pop-up on a phone held sideways leaves very little height: the menu keeps only its icons, and nothing stays on top of the list */
+@container skilling-app ((min-width:600px) and (max-height:300px)){
+nav{gap:2px;padding:4px 0;justify-content:safe center}nav .n{font-size:0}nav .n span{height:32px}nav em{top:-2px}.fab{flex:none;height:38px;margin-bottom:2px}
+.top{position:relative;min-height:48px}.tabs{position:relative;top:0}
+}
+@container skilling-app ((min-width:600px) and (max-height:200px)){nav{gap:1px;padding:2px 0}nav .n span{height:28px}.fab{height:32px;margin-bottom:0}}
 @container skilling-app ((min-width:900px) or ((min-width:600px) and (max-height:500px))){.snack{bottom:28px}}
 `;
   static getConfigForm() {
@@ -1917,18 +1924,20 @@ main{overscroll-behavior:contain}
       this._still = 0;
       if (top === null) return;
       // far down a long dashboard it can't end with the screen, so it's just a good height
-      if (top < 0 || top > innerHeight * 0.45) this.style.removeProperty('--app-top');
-      else this.style.setProperty('--app-top', `${top + 8}px`);
+      // in a pop-up there is nothing further down, so there it always ends with the screen
+      const fits = top >= 0 && (top <= innerHeight * 0.45 || (this._fixed && innerHeight - top >= 150));
+      for (const [k, v] of [['--app-top', `${top + 8}px`], ['--app-min', '140px']]) fits ? this.style.setProperty(k, v) : this.style.removeProperty(k);
     };
     this._still = requestAnimationFrame(look);
   }
   // how far down the screen the card starts when nothing is scrolled
   above() {
     let top = this.getBoundingClientRect().top;
+    this._fixed = false;
     for (let e = this.assignedSlot || this.parentNode; e; e = e.assignedSlot || e.parentNode || e.host) {
       if (e.nodeType !== 1) continue;
       top += e.scrollTop;
-      if (getComputedStyle(e).position === 'fixed') break;
+      if (getComputedStyle(e).position === 'fixed') { this._fixed = true; break; }
     }
     return top;
   }

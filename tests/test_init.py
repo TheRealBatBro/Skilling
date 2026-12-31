@@ -417,6 +417,14 @@ async def test_children_ask_to_be_paid(hass, family, entry, hass_ws_client, hass
     await do(child, "answer_payout", ok=False, id=wish, paid=True)  # only a parent answers
     await do(family, "answer_payout", id=wish, paid=True)
     assert book.people[EMMA]["balance"] == 30 and not book.data["requests"]
+    told = async_mock_service(hass, "notify", "mobile_app_emma")
+    await do(family, "save_person", person=EMMA, notify="mobile_app_emma")
+    for paid in (False, True):  # the child hears the answer, whichever it is
+        await do(child, "ask_payout", person=EMMA, amount=5)
+        await do(family, "answer_payout", id=book.data["requests"][0]["id"], paid=paid)
+        await hass.async_block_till_done()
+    assert [m.data["title"] for m in told] == ["Not paid out this time", "You've been paid"]
+    assert any(m.data["message"] == "clear_notification" for m in sent)  # nothing left for the parent to answer
     await do(family, "save_person", person=EMMA, may_ask=False)
     await do(child, "ask_payout", ok=False, person=EMMA, amount=5)
     await do(family, "save_person", person=EMMA, may_ask=True)

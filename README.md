@@ -75,16 +75,15 @@ cards:
 
 [![Open Skilling in your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TheRealBatBro&repository=Skilling&category=integration)
 
-1. Press the button, or add `https://github.com/TheRealBatBro/Skilling` as a custom repository of type *Integration* in the Marketplace (or HACS). Then download it.
+1. Search for **Skilling** in the Marketplace (or HACS) and download it. The button above takes you straight there.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → Skilling**.
 4. A guide takes you through every setting: money or coins, who's in the family, their looks and phones, and who can do what. Run it again at any time with **Reconfigure** on the integration.
 5. Open **Skilling** in the sidebar and add the first chore.
 
-People come from **Settings → People** in Home Assistant. A person needs a Home Assistant user to have their own view.
+Can't find it? The list can take a while to refresh. Until then, add `https://github.com/TheRealBatBro/Skilling` as a custom repository of type *Integration*.
 
-> [!NOTE]
-> Until Skilling is in the Marketplace's own list, Home Assistant can't show its icon before you've downloaded it. It appears after the restart.
+People come from **Settings → People** in Home Assistant. A person needs a Home Assistant user to have their own view.
 
 ### Versions and betas
 
@@ -185,5 +184,9 @@ Found a bug or have an idea? [Open an issue](https://github.com/TheRealBatBro/Sk
 `custom_components/skilling/book.py` holds every rule and has no Home Assistant imports. `frontend/skilling.js` is plain JavaScript without a build step. Install `requirements_test.txt` and the matching `home-assistant-frontend`, then run `pytest -q`.
 
 </details>
+
+## Thanks
+
+Thanks to [@frenck](https://github.com/frenck) for reviewing Skilling for the Marketplace, and for the findings that made it safer and better behaved on dashboards.
 
 <sub>Fonts: Fredoka and Google Sans Flex, SIL Open Font License 1.1. Icons: Material Design Icons, Apache License 2.0.</sub>

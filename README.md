@@ -3,6 +3,7 @@
 <p align="center">
 <a href="https://github.com/TheRealBatBro/Skilling/releases"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FTheRealBatBro%2FSkilling%2Fmain%2Fcustom_components%2Fskilling%2Fmanifest.json&query=%24.version&style=for-the-badge&label=version&color=0B7C86&labelColor=0C2A44" alt="Version"></a>
 <a href="https://github.com/TheRealBatBro/Skilling/releases"><img src="https://img.shields.io/github/downloads/TheRealBatBro/Skilling/total?style=for-the-badge&label=downloads&color=5B8DEF&labelColor=0C2A44" alt="Downloads"></a>
+<a href="#install"><img src="https://img.shields.io/badge/Marketplace-official%20list-2E9E6B?style=for-the-badge&labelColor=0C2A44" alt="In the official Marketplace list"></a>
 <img src="https://img.shields.io/badge/Home%20Assistant-2026.10+-3AA3EE?style=for-the-badge&labelColor=0C2A44" alt="Home Assistant 2026.10 or newer">
 <img src="https://img.shields.io/badge/languages-English%20%7C%20Dansk-F59A0B?style=for-the-badge&labelColor=0C2A44" alt="English and Danish">
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F2605A?style=for-the-badge&labelColor=0C2A44" alt="MIT license"></a>
@@ -21,7 +22,7 @@ Skilling gives your family its own page in Home Assistant. Every finished chore 
 3. **A parent approves**, on the page or straight from the notification
 4. **On the 1st** the parents see what everyone earned, and mark it as paid
 
-**[Install it](#install)** in a few minutes. Everything stays in your own Home Assistant.
+**[Install it](#install)** from the Home Assistant Marketplace in a few minutes. Everything stays in your own Home Assistant.
 
 </td></tr></table>
 
@@ -75,13 +76,15 @@ cards:
 
 [![Open Skilling in your Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=TheRealBatBro&repository=Skilling&category=integration)
 
-1. Search for **Skilling** in the Marketplace (or HACS) and download it. The button above takes you straight there.
+Skilling is in the official list of the Home Assistant Marketplace (and HACS), so there's no custom repository to add.
+
+1. Search for **Skilling** in the Marketplace and download it. The button above takes you straight there.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → Skilling**.
 4. A guide takes you through every setting: money or coins, who's in the family, their looks and phones, and who can do what. Run it again at any time with **Reconfigure** on the integration.
 5. Open **Skilling** in the sidebar and add the first chore.
 
-Can't find it? The list can take a while to refresh. Until then, add `https://github.com/TheRealBatBro/Skilling` as a custom repository of type *Integration*.
+Can't find it? Your list may be a few hours old. Restart Home Assistant to fetch a new one.
 
 People come from **Settings → People** in Home Assistant. A person needs a Home Assistant user to have their own view.
 

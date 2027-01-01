@@ -1200,6 +1200,7 @@ class Base extends HTMLElement {
 // ── the page: /skilling, /skilling/bank/emma, /skilling/family, /skilling/manage ─
 // What each version added, newest first. Every version needs a line of its own here; a test checks it.
 const ADDED = [
+  ['0.3.3', 'mdi:storefront-outline', 'In the Marketplace', 'Skilling is now in Home Assistant’s official list. Nothing else has changed'],
   ['0.3.2', 'mdi:refresh', 'Dashboards stay put', 'After an update, the cards show a Reload button instead of reloading the dashboard by themselves'],
   ['0.3.1', 'mdi:phone-rotate-landscape', 'Pop-ups on a phone held sideways', 'The card fits the screen, and large text no longer hides a tab'],
   ['0.3.0', 'mdi:hand-coin-outline', 'Ask to be paid', 'Children can ask for their money before the month ends, and a parent says yes or no'],

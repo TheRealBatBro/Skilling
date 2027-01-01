@@ -2,6 +2,11 @@
 
 Versions follow Home Assistant's own way of writing them: `0.2.0b0` is the first beta of 0.2.0, `0.2.0b1` the next, and `0.2.0` the finished version.
 
+## 0.3.3
+
+- Skilling is in the official list of the Home Assistant Marketplace: search for it and download it, with no custom repository to add. The instructions now say so
+- Nothing else has changed in Skilling itself
+
 ## 0.3.2
 
 - Security: a reward could be saved with an id of the caller's own making, and that id was put into the page as it was. A parent who isn't an administrator could use it to run a script in the browser of anyone who opened the page. Rewards now only get ids that Skilling makes, ids saved before are replaced, and the page escapes every id

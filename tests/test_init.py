@@ -1,5 +1,5 @@
 """The integration inside Home Assistant."""
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
@@ -206,15 +206,20 @@ async def test_actions(hass, family, entry):
         await call("add_chore", title="Bad", repeat="weekly")
 
 
-async def test_midnight_reminder_and_restart(hass, family, entry, freezer):
+@pytest.fixture
+def midday(freezer):
+    """The same day and hour every time: late in the day the reminder would already be over."""
+    freezer.move_to(datetime(2026, 6, 10, 20, tzinfo=UTC))
+
+
+async def test_midnight_reminder_and_restart(midday, hass, family, entry, freezer):
     calls = async_mock_service(hass, "notify", "mobile_app_emma")
     await do(family, "save_person", person=EMMA, notify="mobile_app_emma")
     await do(family, "settings", reminder="17:00")
     await do(family, "save_chore", title="Bed", repeat="daily", assign="person", people=[EMMA])
     book = entry.runtime_data.book
     start = dt_util.now().replace(hour=16, minute=59, second=30, microsecond=0)
-    if start.date() < book.today():
-        start += timedelta(days=1)
+    assert dt_util.now() < start
     calls.clear()
     freezer.move_to(start + timedelta(seconds=33)); async_fire_time_changed(hass); await hass.async_block_till_done()
     assert [c.data["message"] for c in calls] == ["Bed"]

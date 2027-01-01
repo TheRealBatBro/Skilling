@@ -483,5 +483,7 @@
  "Skilling has been updated": "Skilling er blevet opdateret",
  "Reload": "Genindlæs",
  "Dashboards stay put": "Dashboards bliver, hvor de er",
- "After an update, the cards show a Reload button instead of reloading the dashboard by themselves": "Efter en opdatering viser kortene en Genindlæs-knap i stedet for selv at genindlæse dashboardet"
+ "After an update, the cards show a Reload button instead of reloading the dashboard by themselves": "Efter en opdatering viser kortene en Genindlæs-knap i stedet for selv at genindlæse dashboardet",
+ "In the Marketplace": "På Marketplace",
+ "Skilling is now in Home Assistant’s official list. Nothing else has changed": "Skilling er nu på Home Assistants officielle liste. Intet andet er ændret"
 }
